@@ -21,6 +21,10 @@ reference:
       desc: "Regularise and clean raw ESM time series."
       contents:
           - resample_timeseries
+    - title: "Dimension reduction"
+      desc: "Run a multilevel factor analysis (EFA) for longitudinal data."
+      contents:
+          - fa_multilevel
     - title: "Embedding"
       desc: "Reconstruct the attractor via Takens delay-embedding."
       contents:

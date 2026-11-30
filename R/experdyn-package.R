@@ -16,7 +16,8 @@
 #'
 #' \describe{
 #'   \item{Preprocessing}{Regularise and clean raw ESM time series before
-#'     analysis. Key function: `resample_timeseries()`.}
+#'     analysis, and reduce questionnaire items to within-person factor
+#'     scores. Key functions: `resample_timeseries()`, `fa_multilevel()`.}
 #'   \item{State-space methods}{Reconstruct the attractor of a dynamical system
 #'     via delay-based embedding (Takens' theorem).}
 #'   \item{Complexity measures}{Compute entropy, fractal dimensions, recurrence

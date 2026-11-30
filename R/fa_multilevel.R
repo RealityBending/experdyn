@@ -1,0 +1,685 @@
+# =============================================================================
+# Internal helpers
+# =============================================================================
+
+# Split a formula right-hand side on `+` into a list of terms.
+.fa_split_plus <- function(e) {
+    if (is.call(e) && identical(e[[1L]], as.name("+"))) {
+        return(c(.fa_split_plus(e[[2L]]), .fa_split_plus(e[[3L]])))
+    }
+    list(e)
+}
+
+# Expand a grouping expression: `a/b` (nested) becomes `a` and `a:b`.
+.fa_expand_nesting <- function(g) {
+    if (is.call(g) && identical(g[[1L]], as.name("/"))) {
+        left <- .fa_expand_nesting(g[[2L]])
+        right <- paste(deparse(g[[3L]]), collapse = "")
+        return(c(left, paste(left[length(left)], right, sep = ":")))
+    }
+    paste(deparse(g), collapse = "")
+}
+
+# Parse `random = ~ (1 | g1) + (1 | g2/g3)` into grouping terms
+# (character vector, e.g. c("g1", "g2", "g2:g3")).
+.fa_parse_random <- function(random) {
+    if (is.null(random)) {
+        return(character(0L))
+    }
+    if (!inherits(random, "formula") || length(random) != 2L) {
+        stop(
+            "`random` must be a one-sided formula such as `~ (1 | Participant)`.",
+            call. = FALSE
+        )
+    }
+    out <- character(0L)
+    for (tm in .fa_split_plus(random[[2L]])) {
+        while (is.call(tm) && identical(tm[[1L]], as.name("("))) {
+            tm <- tm[[2L]]
+        }
+        if (!is.call(tm) || !identical(tm[[1L]], as.name("|"))) {
+            stop(
+                "Each term in `random` must look like `(1 | group)`; got `",
+                paste(deparse(tm), collapse = ""),
+                "`.",
+                call. = FALSE
+            )
+        }
+        lhs <- tm[[2L]]
+        if (!is.numeric(lhs) || length(lhs) != 1L || lhs != 1) {
+            stop(
+                "Only random intercepts are supported, i.e. `(1 | group)`; got `",
+                paste(deparse(tm), collapse = ""),
+                "`.",
+                call. = FALSE
+            )
+        }
+        out <- c(out, .fa_expand_nesting(tm[[3L]]))
+    }
+    unique(out)
+}
+
+.fa_gpa_rotations <- c(
+    "oblimin",
+    "quartimin",
+    "geominQ",
+    "geominT",
+    "bentlerQ",
+    "bentlerT",
+    "simplimax",
+    "quartimax",
+    "equamax",
+    "infomaxQ",
+    "infomaxT",
+    "bifactorQ",
+    "bifactorT"
+)
+
+# Run a GPArotation method (with random starts, to avoid local optima) and
+# return the rotated loadings.
+.fa_gpa <- function(method, L, ...) {
+    fun <- getExportedValue("GPArotation", method)
+    args <- list(L, ...)
+    if ("randomStarts" %in% names(formals(fun))) {
+        args$randomStarts <- 10L
+    }
+    matrix(unclass(do.call(fun, args)$loadings), nrow = nrow(L))
+}
+
+# Conditional modes of the (unrotated) latent factor scores of the `rr()`
+# term, one row per observation (rownames = observation index).
+#
+# glmmTMB's ranef(condVar = FALSE) returns the raw latent values for rr()
+# terms (factor scores in the first d columns, zeros elsewhere), whereas the
+# default condVar = TRUE returns the item-level effects L %*% u, but computes
+# standard errors for every random effect (very slow on large data). The
+# layout is checked, falling back to the slow (documented) route if needed.
+.fa_latent_scores <- function(model, L_raw) {
+    p <- nrow(L_raw)
+    k <- ncol(L_raw)
+    re <- as.matrix(glmmTMB::ranef(model, condVar = FALSE)$cond$.obs)
+    if (ncol(re) == p && all(re[, -seq_len(k)] == 0)) {
+        return(re[, seq_len(k), drop = FALSE])
+    }
+    b <- as.matrix(glmmTMB::ranef(model, condVar = TRUE)$cond$.obs)
+    u <- t(qr.solve(L_raw, t(b)))
+    rownames(u) <- rownames(b)
+    u
+}
+
+# Rotate a (standardised) loading matrix. Returns the rotated loadings, the
+# factor correlation matrix, and the transformation matrix `M` such that
+# `rotated = L %*% M` (used to carry the rotation over to the factor scores).
+#
+# Varimax uses GPArotation (with Kaiser normalisation, like stats::varimax())
+# because stats::varimax() can stop before reaching the optimum; promax is
+# built on that varimax solution (same algorithm as stats::promax(), m = 4).
+.fa_rotate <- function(L, rotate) {
+    k <- ncol(L)
+    if (k == 1L || rotate == "none") {
+        Lr <- L
+    } else if (rotate == "varimax") {
+        Lr <- .fa_gpa("Varimax", L, normalize = TRUE)
+    } else if (rotate == "promax") {
+        x <- .fa_gpa("Varimax", L, normalize = TRUE)
+        U <- stats::lm.fit(x, x * abs(x)^3)$coefficients
+        U <- U %*% diag(sqrt(diag(solve(crossprod(U)))))
+        Lr <- x %*% U
+    } else {
+        Lr <- .fa_gpa(rotate, L)
+    }
+    Lr <- matrix(Lr, nrow = nrow(L))
+
+    # General relations: rotated = L %*% M, so factor covariance = (M'M)^-1
+    M <- qr.solve(L, Lr)
+    Phi <- solve(crossprod(M))
+    s <- sqrt(diag(Phi))
+    Phi <- Phi / outer(s, s)
+    Lr <- sweep(Lr, 2L, s, `*`)
+    M <- sweep(M, 2L, s, `*`)
+
+    # Order factors by variance accounted for, and make loadings mostly positive
+    ss <- diag(Phi %*% crossprod(Lr))
+    ord <- order(ss, decreasing = TRUE)
+    Lr <- Lr[, ord, drop = FALSE]
+    M <- M[, ord, drop = FALSE]
+    Phi <- Phi[ord, ord, drop = FALSE]
+    sgn <- ifelse(colSums(Lr) < 0, -1, 1)
+    Lr <- sweep(Lr, 2L, sgn, `*`)
+    M <- sweep(M, 2L, sgn, `*`)
+    Phi <- Phi * outer(sgn, sgn)
+
+    list(loadings = Lr, Phi = Phi, M = M)
+}
+
+
+# =============================================================================
+# Exported functions
+# =============================================================================
+
+#' Multilevel Exploratory Factor Analysis
+#'
+#' @description
+#' Exploratory factor analysis (EFA) for repeated-measures data, such as an
+#' ESM/EMA questionnaire answered many times by each participant.
+#'
+#' The factor model is fitted as a **mixed model** (via \pkg{glmmTMB}). Each
+#' grouping variable listed in `random` gets *item-specific random intercepts*
+#' (e.g., each participant's own average on each item, with an unstructured
+#' covariance between items). The factors then describe how the items
+#' **co-fluctuate around those averages**, i.e., the within-level structure.
+#' The result is a *single* set of loadings, interpreted like a regular EFA.
+#'
+#' With `random = NULL`, the model reduces to a standard maximum-likelihood
+#' EFA (the same model as [stats::factanal()] or `psych::fa(fm = "ml")`).
+#'
+#' @details
+#' **Model.** Items are reshaped to long format and modelled as
+#' `value ~ 0 + item + (0 + item | group) + rr(0 + item | observation, d = nfactors)`,
+#' with one residual variance per item. The reduced-rank `rr()` term is the
+#' factor model: each observation (row of `data`) has `nfactors` latent scores
+#' that load on the items. Each `(1 | group)` in `random` adds a
+#' `(0 + item | group)` term, absorbing stable differences between groups.
+#' Several grouping variables can be combined, crossed
+#' (`~ (1 | Participant) + (1 | Day)`) or nested (`~ (1 | Site/Participant)`).
+#'
+#' **Loadings** are standardised relative to the observation-level (within)
+#' variance of each item, then rotated with \pkg{GPArotation} (10 random
+#' starts, to avoid local optima). Varimax uses Kaiser normalisation, like
+#' [stats::varimax()]; promax is computed from that varimax solution, like
+#' [stats::promax()]. With a single grouping variable and many observations
+#' per group, the loadings are close to those of an EFA run on
+#' person-mean-centred data.
+#'
+#' **Missing data.** Item-level missing values are handled by full-information
+#' maximum likelihood (all available responses are used). Rows where all items
+#' are missing are excluded and get `NA` factor scores.
+#'
+#' **Choosing the number of factors.** The model has a proper likelihood, so
+#' solutions with different `nfactors` can be compared with AIC/BIC (see
+#' `$fit_indices`).
+#'
+#' **Recommended use in experdyn.** Run `fa_multilevel()` on the raw data,
+#' *before* [resample_timeseries()]: interpolated data would artificially
+#' inflate the sample size. The `$scores` data frame keeps the original
+#' non-item columns (participant, timestamp, ...), so it can be passed directly
+#' to [resample_timeseries()].
+#'
+#' **Number of groups.** Each grouping variable gets an unstructured item
+#' covariance matrix (`p(p + 1) / 2` parameters for `p` items), which needs
+#' enough groups to be estimated. Grouping variables with few levels (e.g.,
+#' fewer than a few times the number of items) may fail to converge.
+#'
+#' **Limitations.** Items are treated as continuous (Gaussian). Autocorrelation
+#' between successive observations is not modelled: loadings remain unbiased,
+#' but the model treats observations as exchangeable within each group, so no
+#' standard errors are reported. Fitting can take a minute or more for large
+#' datasets.
+#'
+#' @param data A data frame with one row per observation (e.g., one ESM
+#'   prompt), item columns, and the grouping column(s) used in `random`.
+#' @param nfactors `[integer(1): 1]`\cr
+#'   Number of factors.
+#' @param random `[formula or NULL: NULL]`\cr
+#'   One-sided formula of random intercepts, e.g. `~ (1 | Participant)`. Only
+#'   intercepts are supported (`(1 | group)`), possibly crossed or nested.
+#'   `NULL` fits a standard (single-level) EFA.
+#' @param rotate `[character(1): "oblimin"]`\cr
+#'   Rotation method: `"none"`, `"varimax"`, `"promax"`, or one of the
+#'   \pkg{GPArotation} methods `"oblimin"`, `"quartimin"`, `"geominQ"`,
+#'   `"geominT"`, `"bentlerQ"`, `"bentlerT"`, `"simplimax"`, `"quartimax"`,
+#'   `"equamax"`, `"infomaxQ"`, `"infomaxT"`, `"bifactorQ"`, `"bifactorT"`.
+#' @param items `[character or NULL: NULL]`\cr
+#'   Names of the item columns. If `NULL`, all numeric columns except the
+#'   grouping variables are used.
+#' @param scores `[logical(1): TRUE]`\cr
+#'   Whether to compute factor scores.
+#' @param verbose `[logical(1): TRUE]`\cr
+#'   Print progress messages.
+#' @param ... Additional arguments passed to [glmmTMB::glmmTMB()] (e.g.,
+#'   `control`).
+#'
+#' @return An object of class `experdyn_fa_multilevel` — a named list with:
+#'
+#'   | Element | Description |
+#'   |---------|-------------|
+#'   | `loadings` | Standardised, rotated loadings (items × factors; class `loadings`). |
+#'   | `Phi` | Factor correlation matrix. |
+#'   | `communality` | Within-level communalities (`h2`). |
+#'   | `uniquenesses` | Within-level uniquenesses (`u2 = 1 - h2`). |
+#'   | `variance` | Data frame decomposing each item's total variance into the share due to each grouping variable, the factors, and the residual. |
+#'   | `scores` | `data` with the item columns replaced by factor scores (conditional modes, analogous to regression scores); `NULL` if `scores = FALSE`. |
+#'   | `fit_indices` | Named vector with `logLik`, `df`, `AIC`, `BIC`. |
+#'   | `converged` | Whether the optimiser converged. |
+#'   | `pd_hessian` | Whether the Hessian is positive definite. `FALSE` often means that a variance is estimated at zero (e.g., an item with no differences between groups); the loadings can still be usable. |
+#'   | `model` | The underlying `glmmTMB` model. |
+#'   | `items`, `nfactors`, `rotate`, `random`, `groups`, `n_obs`, `n_groups` | Settings and sample sizes. |
+#'
+#' @seealso [resample_timeseries()] to process the factor scores further.
+#'
+#' @examples
+#' \donttest{
+#' if (requireNamespace("glmmTMB", quietly = TRUE) &&
+#'     requireNamespace("GPArotation", quietly = TRUE)) {
+#'     # 30 participants x 30 prompts, 6 items, 2 within-person factors
+#'     set.seed(1)
+#'     L <- cbind(c(.8, .7, .6, 0, 0, 0), c(0, 0, 0, .8, .7, .6))
+#'     d <- do.call(rbind, lapply(1:30, function(i) {
+#'         f <- matrix(rnorm(30 * 2), 30, 2)
+#'         y <- f %*% t(L) + matrix(rnorm(30 * 6, sd = .6), 30, 6)
+#'         y <- sweep(y, 2, rnorm(6, sd = .7), `+`) # participant's own averages
+#'         data.frame(Participant = i, Prompt = 1:30, y)
+#'     }))
+#'
+#'     efa <- fa_multilevel(
+#'         d,
+#'         nfactors = 2,
+#'         random = ~ (1 | Participant),
+#'         items = paste0("X", 1:6)
+#'     )
+#'     efa
+#'     head(efa$scores)
+#' }
+#' }
+#'
+#' @export
+fa_multilevel <- function(
+    data,
+    nfactors = 1,
+    random = NULL,
+    rotate = "oblimin",
+    items = NULL,
+    scores = TRUE,
+    verbose = TRUE,
+    ...
+) {
+    # --- 1. Validate input ---
+    if (inherits(data, "experdyn_resampled")) {
+        stop(
+            "`fa_multilevel()` should be run on the raw (non-resampled) data: ",
+            "interpolated observations would inflate the sample size. ",
+            "Run it before `resample_timeseries()`.",
+            call. = FALSE
+        )
+    }
+    if (!is.data.frame(data)) {
+        stop("`data` must be a data frame.", call. = FALSE)
+    }
+    for (pkg in c("glmmTMB", "GPArotation")) {
+        if (!requireNamespace(pkg, quietly = TRUE)) {
+            stop(
+                "Package `",
+                pkg,
+                "` is required for `fa_multilevel()`. ",
+                "Install it with `install.packages(\"",
+                pkg,
+                "\")`.",
+                call. = FALSE
+            )
+        }
+    }
+    if (
+        !is.numeric(nfactors) ||
+            length(nfactors) != 1L ||
+            nfactors < 1 ||
+            nfactors != as.integer(nfactors)
+    ) {
+        stop("`nfactors` must be a single positive integer.", call. = FALSE)
+    }
+    nfactors <- as.integer(nfactors)
+    rotate <- match.arg(
+        rotate,
+        choices = c("none", "varimax", "promax", .fa_gpa_rotations)
+    )
+
+    groups <- .fa_parse_random(random)
+    group_vars <- unique(unlist(lapply(groups, function(g) {
+        all.vars(str2lang(g))
+    })))
+    missing_groups <- setdiff(group_vars, colnames(data))
+    if (length(missing_groups) > 0L) {
+        stop(
+            "Grouping variable(s) not found in `data`: ",
+            paste(missing_groups, collapse = ", "),
+            call. = FALSE
+        )
+    }
+    reserved <- intersect(c(".value", ".item", ".obs"), colnames(data))
+    if (length(reserved) > 0L) {
+        stop(
+            "`data` must not contain columns named ",
+            paste0("`", reserved, "`", collapse = ", "),
+            ".",
+            call. = FALSE
+        )
+    }
+
+    # --- 2. Items ---
+    if (is.null(items)) {
+        is_num <- vapply(data, is.numeric, logical(1L))
+        items <- setdiff(colnames(data)[is_num], group_vars)
+        if (verbose) {
+            message(
+                "Using ",
+                length(items),
+                " numeric columns as items: ",
+                paste(items, collapse = ", ")
+            )
+        }
+    } else {
+        missing_items <- setdiff(items, colnames(data))
+        if (length(missing_items) > 0L) {
+            stop(
+                "Item column(s) not found in `data`: ",
+                paste(missing_items, collapse = ", "),
+                call. = FALSE
+            )
+        }
+        non_num <- items[!vapply(data[items], is.numeric, logical(1L))]
+        if (length(non_num) > 0L) {
+            stop(
+                "Item column(s) must be numeric: ",
+                paste(non_num, collapse = ", "),
+                call. = FALSE
+            )
+        }
+    }
+    overlap <- intersect(items, group_vars)
+    if (length(overlap) > 0L) {
+        stop(
+            "Grouping variable(s) cannot also be items: ",
+            paste(overlap, collapse = ", "),
+            call. = FALSE
+        )
+    }
+    p <- length(items)
+    if (p < 3L) {
+        stop("At least 3 items are required.", call. = FALSE)
+    }
+    if ((p - nfactors)^2 < (p + nfactors)) {
+        stop(
+            nfactors,
+            " factors are too many for ",
+            p,
+            " items (the factor model would not be identified).",
+            call. = FALSE
+        )
+    }
+
+    x <- as.matrix(data[items])
+    item_sd <- apply(x, 2L, stats::sd, na.rm = TRUE)
+    if (any(!is.finite(item_sd) | item_sd == 0)) {
+        stop(
+            "Item(s) with zero or undefined variance: ",
+            paste(items[!is.finite(item_sd) | item_sd == 0], collapse = ", "),
+            call. = FALSE
+        )
+    }
+    # Standardise for numerical stability (standardised results are unaffected)
+    z <- scale(x)
+    observed_rows <- which(rowSums(!is.na(z)) > 0L)
+    if (length(observed_rows) < nrow(z) && verbose) {
+        message(
+            nrow(z) - length(observed_rows),
+            " row(s) with all items missing were excluded."
+        )
+    }
+
+    # --- 3. Long format ---
+    n <- nrow(z)
+    long <- data.frame(
+        .obs = factor(rep(seq_len(n), times = p)),
+        .item = factor(rep(items, each = n), levels = items),
+        .value = as.vector(z)
+    )
+    for (v in group_vars) {
+        long[[v]] <- factor(rep(data[[v]], times = p))
+    }
+    long <- long[!is.na(long$.value), , drop = FALSE]
+    if (length(group_vars) > 0L && anyNA(long[group_vars])) {
+        stop(
+            "Grouping variable(s) contain missing values for some observations.",
+            call. = FALSE
+        )
+    }
+
+    n_groups <- vapply(
+        groups,
+        function(g) {
+            length(unique(interaction(
+                long[all.vars(str2lang(g))],
+                drop = TRUE
+            )))
+        },
+        integer(1L)
+    )
+    for (g in groups[n_groups < p]) {
+        warning(
+            "Grouping term `",
+            g,
+            "` has fewer groups (",
+            n_groups[[g]],
+            ") than items (",
+            p,
+            "); its item covariance matrix may be poorly estimated.",
+            call. = FALSE
+        )
+    }
+
+    # --- 4. Fit the mixed-model factor analysis ---
+    re_terms <- vapply(
+        groups,
+        function(g) paste0("(0 + .item | ", g, ")"),
+        character(1L)
+    )
+    rhs <- c(
+        "0 + .item",
+        re_terms,
+        paste0("rr(0 + .item | .obs, d = ", nfactors, ")")
+    )
+    model_formula <- stats::as.formula(paste(
+        ".value ~",
+        paste(rhs, collapse = " + ")
+    ))
+
+    # Called through a small wrapper so that the stored model call refers to
+    # `long` by name (rather than embedding the data), while letting users
+    # override `control` through `...`.
+    fit_model <- function(
+        ...,
+        control = glmmTMB::glmmTMBControl(
+            optCtrl = list(iter.max = 5000, eval.max = 5000)
+        )
+    ) {
+        glmmTMB::glmmTMB(
+            model_formula,
+            dispformula = ~ 0 + .item,
+            data = long,
+            REML = FALSE,
+            control = control,
+            ...
+        )
+    }
+    if (verbose) {
+        message("Fitting the factor model with glmmTMB (may take a while)...")
+    }
+    t0 <- Sys.time()
+    model <- fit_model(...)
+    if (verbose) {
+        message(sprintf(
+            "Done in %.1f seconds.",
+            as.numeric(difftime(Sys.time(), t0, units = "secs"))
+        ))
+    }
+    converged <- isTRUE(model$fit$convergence == 0)
+    pd_hessian <- isTRUE(model$sdr$pdHess)
+
+    # --- 5. Loadings ---
+    fact_load <- model$obj$env$report(model$fit$parfull)$fact_load
+    L_raw <- fact_load[[which(vapply(fact_load, length, integer(1L)) > 0L)]]
+    L_raw <- matrix(L_raw, nrow = p)
+
+    # Residual SD per item (glmmTMB's Gaussian dispersion is on the SD scale)
+    resid_sd <- stats::predict(model, type = "disp")[match(items, long$.item)]
+    theta <- unname(resid_sd)^2
+    within_var <- rowSums(L_raw^2) + theta
+    L_std <- L_raw / sqrt(within_var)
+
+    rot <- .fa_rotate(L_std, rotate)
+    fnames <- paste0("F", seq_len(nfactors))
+    loadings <- rot$loadings
+    dimnames(loadings) <- list(items, fnames)
+    Phi <- rot$Phi
+    dimnames(Phi) <- list(fnames, fnames)
+    communality <- stats::setNames(rowSums(L_std^2), items)
+
+    # --- 6. Variance decomposition (proportion of total variance) ---
+    vc <- glmmTMB::VarCorr(model)$cond
+    comp <- lapply(groups, function(g) diag(as.matrix(vc[[g]])))
+    names(comp) <- groups
+    comp$Factors <- rowSums(L_raw^2)
+    comp$Residual <- theta
+    comp <- as.data.frame(lapply(comp, unname), check.names = FALSE)
+    comp <- comp / rowSums(comp)
+    variance <- data.frame(Item = items, comp, check.names = FALSE)
+
+    # --- 7. Factor scores (conditional modes of the latent factors) ---
+    score_df <- NULL
+    if (isTRUE(scores)) {
+        u <- .fa_latent_scores(model, L_raw)
+        u_rot <- u %*% t(solve(rot$M))
+        f_mat <- matrix(NA_real_, nrow = n, ncol = nfactors)
+        f_mat[as.integer(rownames(u)), ] <- u_rot
+        colnames(f_mat) <- fnames
+        clash <- intersect(fnames, setdiff(colnames(data), items))
+        if (length(clash) > 0L) {
+            warning(
+                "Column(s) ",
+                paste(clash, collapse = ", "),
+                " of `data` were replaced by the factor scores in `$scores`.",
+                call. = FALSE
+            )
+        }
+        score_df <- data.frame(
+            data[setdiff(colnames(data), c(items, fnames))],
+            f_mat,
+            check.names = FALSE
+        )
+    }
+
+    ll <- stats::logLik(model)
+    fit_indices <- c(
+        logLik = as.numeric(ll),
+        df = attr(ll, "df"),
+        AIC = stats::AIC(model),
+        BIC = stats::BIC(model)
+    )
+
+    out <- list(
+        loadings = structure(loadings, class = "loadings"),
+        Phi = Phi,
+        communality = communality,
+        uniquenesses = 1 - communality,
+        variance = variance,
+        scores = score_df,
+        fit_indices = fit_indices,
+        converged = converged,
+        pd_hessian = pd_hessian,
+        model = model,
+        items = items,
+        nfactors = nfactors,
+        rotate = rotate,
+        random = random,
+        groups = groups,
+        n_obs = length(observed_rows),
+        n_groups = n_groups
+    )
+    class(out) <- "experdyn_fa_multilevel"
+    out
+}
+
+
+#' Print an experdyn_fa_multilevel object
+#'
+#' @param x An `experdyn_fa_multilevel` object.
+#' @param digits `[integer(1): 2]`\cr
+#'   Number of decimal places.
+#' @param ... Ignored.
+#'
+#' @return `x`, invisibly.
+#' @export
+print.experdyn_fa_multilevel <- function(x, digits = 2L, ...) {
+    cat("===== Multilevel Exploratory Factor Analysis =====\n")
+    cat(sprintf("  Items        : %d\n", length(x$items)))
+    cat(sprintf("  Observations : %d\n", x$n_obs))
+    if (length(x$groups) == 0L) {
+        cat("  Random       : none (standard EFA)\n")
+    } else {
+        cat(sprintf(
+            "  Random       : %s\n",
+            paste(deparse(x$random), collapse = "")
+        ))
+        cat(sprintf(
+            "  Groups       : %s\n",
+            paste(
+                sprintf("%s = %d", names(x$n_groups), x$n_groups),
+                collapse = ", "
+            )
+        ))
+    }
+    cat(sprintf(
+        "  Factors      : %d (rotation: %s)\n",
+        x$nfactors,
+        x$rotate
+    ))
+    if (!x$converged) {
+        cat("  WARNING      : the optimiser did not converge.\n")
+    } else if (!isTRUE(x$pd_hessian)) {
+        cat(
+            "  Note         : non-positive-definite Hessian, often a variance",
+            "estimated at zero\n                 (see the variance decomposition",
+            "below).\n"
+        )
+    }
+
+    level <- if (length(x$groups) == 0L) "" else " within-level"
+    cat(sprintf("\nStandardised%s loadings:\n", level))
+    L <- unclass(x$loadings)
+    tbl <- round(cbind(L, h2 = x$communality, u2 = x$uniquenesses), digits)
+    print(tbl)
+
+    ss <- diag(x$Phi %*% crossprod(L))
+    cat("\n")
+    print(round(
+        rbind(
+            "SS loadings" = ss,
+            "Proportion Var" = ss / length(x$items)
+        ),
+        digits
+    ))
+
+    if (x$nfactors > 1L) {
+        cat("\nFactor correlations:\n")
+        print(round(x$Phi, digits))
+    }
+
+    cat("\nVariance decomposition (share of each item's total variance):\n")
+    v <- x$variance
+    num <- vapply(v, is.numeric, logical(1L))
+    v[num] <- lapply(v[num], round, digits = digits)
+    print(v, row.names = FALSE)
+
+    cat(sprintf(
+        "\nFit: logLik = %.1f, AIC = %.1f, BIC = %.1f (df = %d)\n",
+        x$fit_indices[["logLik"]],
+        x$fit_indices[["AIC"]],
+        x$fit_indices[["BIC"]],
+        as.integer(x$fit_indices[["df"]])
+    ))
+    if (!is.null(x$scores)) {
+        cat("  Factor scores : use `$scores`\n")
+    }
+    cat("  glmmTMB model : use `$model`\n")
+    cat("==================================================\n")
+    invisible(x)
+}

@@ -23,7 +23,8 @@ The package is organised around three main themes:
 
 \describe{
 \item{Preprocessing}{Regularise and clean raw ESM time series before
-analysis. Key function: \code{resample_timeseries()}.}
+analysis, and reduce questionnaire items to within-person factor
+scores. Key functions: \code{resample_timeseries()}, \code{fa_multilevel()}.}
 \item{State-space methods}{Reconstruct the attractor of a dynamical system
 via delay-based embedding (Takens' theorem).}
 \item{Complexity measures}{Compute entropy, fractal dimensions, recurrence

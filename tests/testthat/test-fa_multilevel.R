@@ -1,0 +1,555 @@
+# Simulated ESM-like data: participants x prompts, 6 items, 2 correlated
+# within-person factors (items 1-3 and 4-6), plus participant-specific item
+# averages (random intercepts). The true within-person factor scores are
+# returned as attributes, to check the factor scores. `day_sd > 0` adds
+# item-specific shocks shared by all participants at the same prompt index
+# (a crossed random effect).
+sim_fa_data <- function(
+    n_id = 25,
+    n_t = 20,
+    phi = 0.3,
+    id_sd = 0.7,
+    day_sd = 0,
+    seed = 1
+) {
+    set.seed(seed)
+    L <- cbind(c(.8, .7, .6, 0, 0, 0), c(0, 0, 0, .8, .7, .6))
+    C <- chol(matrix(c(1, phi, phi, 1), 2))
+    day <- if (day_sd > 0) {
+        matrix(stats::rnorm(n_t * 6, sd = day_sd), n_t, 6)
+    } else {
+        0
+    }
+    true_f <- list()
+    rows <- lapply(seq_len(n_id), function(i) {
+        f <- matrix(stats::rnorm(n_t * 2), n_t, 2) %*% C
+        true_f[[i]] <<- f
+        y <- f %*% t(L) + matrix(stats::rnorm(n_t * 6, sd = .6), n_t, 6) + day
+        y <- sweep(y, 2, stats::rnorm(6, sd = id_sd), `+`)
+        colnames(y) <- paste0("item", 1:6)
+        data.frame(Participant = paste0("P", i), Prompt = seq_len(n_t), y)
+    })
+    d <- do.call(rbind, rows)
+    attr(d, "true_factors") <- do.call(rbind, true_f)
+    d
+}
+fa_items <- paste0("item", 1:6)
+
+# Align factor order and sign of `L` to `target` (columns matched greedily)
+align_to <- function(L, target) {
+    L <- unclass(L)
+    target <- unclass(target)
+    ord <- apply(abs(stats::cor(target, L)), 1, which.max)
+    L <- L[, ord, drop = FALSE]
+    sweep(L, 2, sign(colSums(L * target)), `*`)
+}
+
+# -----------------------------------------------------------------------------
+# Equivalence with a standard EFA
+# -----------------------------------------------------------------------------
+
+test_that("random = NULL reproduces stats::factanal()", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data()
+    ref <- stats::factanal(
+        covmat = stats::cor(d[fa_items]),
+        factors = 2,
+        n.obs = nrow(d),
+        rotation = "none"
+    )
+    ref_L <- unclass(ref$loadings)
+
+    # Same fit: uniquenesses and the (rotation-invariant) common part L L'
+    unrot <- fa_multilevel(
+        d,
+        nfactors = 2,
+        items = fa_items,
+        rotate = "none",
+        scores = FALSE,
+        verbose = FALSE
+    )
+    expect_equal(
+        unname(unrot$uniquenesses),
+        unname(ref$uniquenesses),
+        tolerance = 1e-3
+    )
+    expect_equal(
+        unname(tcrossprod(unclass(unrot$loadings))),
+        unname(tcrossprod(ref_L)),
+        tolerance = 1e-3
+    )
+
+    # Same rotated loadings, given the same rotation algorithm
+    res <- fa_multilevel(
+        d,
+        nfactors = 2,
+        items = fa_items,
+        rotate = "varimax",
+        verbose = FALSE
+    )
+    expect_equal(
+        unname(unclass(res$loadings)),
+        unname(.fa_rotate(ref_L, "varimax")$loadings),
+        tolerance = 1e-3
+    )
+    expect_equal(unname(res$Phi), diag(2), tolerance = 1e-8)
+})
+
+test_that("varimax rotation reaches the optimum of the criterion", {
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 30, n_t = 40)
+    centred <- d[fa_items] -
+        apply(d[fa_items], 2, function(v) stats::ave(v, d$Participant))
+    L0 <- unclass(
+        stats::factanal(
+            covmat = stats::cor(centred),
+            factors = 2,
+            n.obs = nrow(d) - 30,
+            rotation = "none"
+        )$loadings
+    )
+    # Kaiser-normalised varimax criterion
+    vcrit <- function(L) sum(apply((L / sqrt(rowSums(L^2)))^2, 2, stats::var))
+    # With 2 factors, rotations are indexed by one angle: brute-force optimum
+    angles <- seq(0, pi / 2, length.out = 4001)
+    best <- max(vapply(
+        angles,
+        function(a) vcrit(L0 %*% matrix(c(cos(a), sin(a), -sin(a), cos(a)), 2)),
+        numeric(1)
+    ))
+
+    expect_equal(vcrit(.fa_rotate(L0, "varimax")$loadings), best, tolerance = 1e-4)
+})
+
+test_that("random = NULL with oblimin matches psych::fa(fm = 'ml')", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    skip_if_not_installed("psych")
+    d <- sim_fa_data()
+
+    res <- fa_multilevel(d, nfactors = 2, items = fa_items, verbose = FALSE)
+    ref <- psych::fa(
+        d[fa_items],
+        nfactors = 2,
+        fm = "ml",
+        rotate = "oblimin"
+    )
+    ref_L <- align_to(ref$loadings, res$loadings)
+
+    expect_equal(
+        unname(unclass(res$loadings)),
+        unname(ref_L),
+        tolerance = 0.01
+    )
+    expect_equal(abs(res$Phi[1, 2]), abs(ref$Phi[1, 2]), tolerance = 0.01)
+})
+
+# -----------------------------------------------------------------------------
+# One random factor (participants)
+# -----------------------------------------------------------------------------
+
+test_that("fa_multilevel returns the documented structure", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data()
+
+    res <- fa_multilevel(
+        d,
+        nfactors = 2,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        verbose = FALSE
+    )
+
+    expect_s3_class(res, "experdyn_fa_multilevel")
+    expect_true(all(
+        c(
+            "loadings",
+            "Phi",
+            "communality",
+            "uniquenesses",
+            "variance",
+            "scores",
+            "fit_indices",
+            "converged",
+            "pd_hessian",
+            "model",
+            "items",
+            "nfactors",
+            "rotate",
+            "random",
+            "groups",
+            "n_obs",
+            "n_groups"
+        ) %in%
+            names(res)
+    ))
+    expect_s3_class(res$loadings, "loadings")
+    expect_equal(dim(res$loadings), c(6L, 2L))
+    expect_equal(colnames(res$loadings), c("F1", "F2"))
+    expect_equal(rownames(res$loadings), fa_items)
+    expect_equal(unname(diag(res$Phi)), c(1, 1))
+    expect_equal(res$groups, "Participant")
+    expect_equal(unname(res$n_groups), 25L)
+    expect_equal(res$n_obs, nrow(d))
+    expect_true(res$converged)
+    expect_s3_class(res$model, "glmmTMB")
+    expect_named(res$fit_indices, c("logLik", "df", "AIC", "BIC"))
+    expect_equal(
+        unname(res$communality + res$uniquenesses),
+        rep(1, 6),
+        tolerance = 1e-10
+    )
+})
+
+test_that("fa_multilevel recovers the within-person structure", {
+    skip_on_cran() # slower: larger simulated samples
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 40, n_t = 30)
+
+    res <- fa_multilevel(
+        d,
+        nfactors = 2,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        verbose = FALSE
+    )
+    L <- unclass(res$loadings)
+    # True standardised within-person loadings (residual variance = .36)
+    lam <- c(.8, .7, .6) / sqrt(c(.8, .7, .6)^2 + .36)
+    true_L <- cbind(c(lam, 0, 0, 0), c(0, 0, 0, lam))
+    L <- align_to(L, true_L)
+
+    expect_lt(max(abs(L - true_L)), 0.08)
+    expect_equal(abs(res$Phi[1, 2]), 0.3, tolerance = 0.1)
+
+    # Ignoring the nesting attenuates the loadings (participant variance is
+    # treated as unique variance)
+    naive <- fa_multilevel(
+        d,
+        nfactors = 2,
+        items = fa_items,
+        verbose = FALSE
+    )
+    expect_lt(
+        mean(apply(abs(unclass(naive$loadings)), 1, max)),
+        mean(apply(abs(L), 1, max)) - 0.1
+    )
+})
+
+test_that("fa_multilevel matches an EFA on person-mean-centred data", {
+    skip_on_cran() # slower: larger simulated samples
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 30, n_t = 40)
+
+    res <- fa_multilevel(
+        d,
+        nfactors = 2,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        rotate = "varimax",
+        verbose = FALSE
+    )
+    centred <- d[fa_items] -
+        apply(d[fa_items], 2, function(v) stats::ave(v, d$Participant))
+    ref <- stats::factanal(
+        covmat = stats::cor(centred),
+        factors = 2,
+        n.obs = nrow(d) - 30,
+        rotation = "none"
+    )
+    ref_L <- .fa_rotate(unclass(ref$loadings), "varimax")$loadings
+
+    expect_equal(
+        unname(unclass(res$loadings)),
+        unname(align_to(ref_L, res$loadings)),
+        tolerance = 0.03
+    )
+})
+
+test_that("variance decomposition sums to one per item", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data()
+
+    res <- fa_multilevel(
+        d,
+        nfactors = 2,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        verbose = FALSE
+    )
+    v <- res$variance
+
+    expect_equal(colnames(v), c("Item", "Participant", "Factors", "Residual"))
+    expect_equal(v$Item, fa_items)
+    expect_equal(rowSums(v[-1]), rep(1, 6), tolerance = 1e-10)
+    # Simulated participant share is about .49 / (.49 + h2 + .36)
+    expect_true(all(v$Participant > 0.15 & v$Participant < 0.6))
+})
+
+# -----------------------------------------------------------------------------
+# Factor scores and missing data
+# -----------------------------------------------------------------------------
+
+test_that("factor scores are aligned with rows and track the true factors", {
+    skip_on_cran() # slower: larger simulated samples
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 30, n_t = 30)
+    true_f <- attr(d, "true_factors")
+
+    res <- fa_multilevel(
+        d,
+        nfactors = 2,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        verbose = FALSE
+    )
+    sc <- res$scores
+
+    expect_s3_class(sc, "data.frame")
+    expect_equal(nrow(sc), nrow(d))
+    expect_equal(colnames(sc), c("Participant", "Prompt", "F1", "F2"))
+    expect_equal(sc$Participant, d$Participant)
+    expect_equal(sc$Prompt, d$Prompt)
+
+    # Each estimated factor should correlate strongly with one true factor
+    r <- abs(stats::cor(sc[c("F1", "F2")], true_f))
+    expect_true(all(apply(r, 1, max) > 0.8))
+    expect_false(which.max(r[1, ]) == which.max(r[2, ]))
+    # The rotation is carried over to the scores: their correlation has the
+    # same sign as the factor correlation
+    expect_equal(
+        sign(stats::cor(sc$F1, sc$F2)),
+        sign(res$Phi[1, 2])
+    )
+})
+
+test_that("fast latent scores equal glmmTMB's documented conditional modes", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 15, n_t = 20)
+    res <- fa_multilevel(
+        d,
+        nfactors = 2,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        scores = FALSE,
+        verbose = FALSE
+    )
+    fl <- res$model$obj$env$report(res$model$fit$parfull)$fact_load
+    L_raw <- fl[[which(vapply(fl, length, integer(1)) > 0)]]
+
+    u <- .fa_latent_scores(res$model, L_raw)
+    b <- as.matrix(glmmTMB::ranef(res$model, condVar = TRUE)$cond$.obs)
+    expect_equal(rownames(u), rownames(b))
+    expect_equal(unname(u %*% t(L_raw)), unname(b), tolerance = 1e-6)
+})
+
+test_that("missing item values are handled and empty rows get NA scores", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data()
+    set.seed(2)
+    d$item2[sample(nrow(d), 40)] <- NA
+    empty <- c(3, 50, 120)
+    d[empty, fa_items] <- NA
+
+    expect_message(
+        res <- fa_multilevel(
+            d,
+            nfactors = 2,
+            random = ~ (1 | Participant),
+            items = fa_items
+        ),
+        "3 row\\(s\\) with all items missing"
+    )
+    expect_equal(res$n_obs, nrow(d) - 3L)
+    expect_equal(nrow(res$scores), nrow(d))
+    expect_true(all(is.na(res$scores[empty, c("F1", "F2")])))
+    expect_false(anyNA(res$scores[-empty, c("F1", "F2")]))
+})
+
+test_that("scores = FALSE skips factor scores", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 15, n_t = 15)
+    res <- fa_multilevel(
+        d,
+        nfactors = 1,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        scores = FALSE,
+        verbose = FALSE
+    )
+    expect_null(res$scores)
+})
+
+# -----------------------------------------------------------------------------
+# Items, rotations, printing
+# -----------------------------------------------------------------------------
+
+test_that("items are auto-detected, excluding grouping variables", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 15, n_t = 15)
+    d$Prompt <- NULL
+    d$Participant <- as.integer(factor(d$Participant)) # numeric grouping
+
+    expect_message(
+        res <- fa_multilevel(
+            d,
+            nfactors = 1,
+            random = ~ (1 | Participant)
+        ),
+        "Using 6 numeric columns as items"
+    )
+    expect_equal(res$items, fa_items)
+})
+
+test_that("rotation options give valid solutions", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 15, n_t = 20)
+
+    for (rot in c("none", "varimax", "promax", "geominQ", "quartimin")) {
+        res <- fa_multilevel(
+            d,
+            nfactors = 2,
+            random = ~ (1 | Participant),
+            items = fa_items,
+            rotate = rot,
+            scores = FALSE,
+            verbose = FALSE
+        )
+        expect_equal(unname(diag(res$Phi)), c(1, 1), tolerance = 1e-8)
+        # Rotation does not change communalities
+        expect_equal(
+            unname(rowSums((unclass(res$loadings) %*% res$Phi) *
+                unclass(res$loadings))),
+            unname(res$communality),
+            tolerance = 1e-6,
+            label = paste("communalities after", rot)
+        )
+        if (rot %in% c("none", "varimax")) {
+            expect_equal(unname(res$Phi), diag(2), tolerance = 1e-8)
+        }
+    }
+})
+
+test_that("print method runs and returns invisibly", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 15, n_t = 15)
+    res <- fa_multilevel(
+        d,
+        nfactors = 2,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        verbose = FALSE
+    )
+    out <- capture.output(ret <- print(res))
+    expect_identical(ret, res)
+    expect_true(any(grepl("Multilevel Exploratory Factor Analysis", out)))
+    expect_true(any(grepl("within-level loadings", out)))
+    expect_true(any(grepl("Factor correlations", out)))
+})
+
+# -----------------------------------------------------------------------------
+# Several random factors (light check)
+# -----------------------------------------------------------------------------
+
+test_that("crossed random intercepts are supported", {
+    skip_on_cran()
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    # Each grouping variable has an unstructured item covariance, so it needs
+    # enough levels: 30 days for 6 items (15 days fails to converge)
+    d <- sim_fa_data(n_id = 20, n_t = 30, day_sd = 0.5)
+    d$Day <- d$Prompt
+
+    res <- fa_multilevel(
+        d,
+        nfactors = 2,
+        random = ~ (1 | Participant) + (1 | Day),
+        items = fa_items,
+        scores = FALSE,
+        verbose = FALSE
+    )
+    expect_true(res$converged)
+    expect_equal(res$groups, c("Participant", "Day"))
+    expect_equal(
+        colnames(res$variance),
+        c("Item", "Participant", "Day", "Factors", "Residual")
+    )
+    expect_true(all(res$variance$Day > 0.05))
+})
+
+# -----------------------------------------------------------------------------
+# Formula parsing and input validation
+# -----------------------------------------------------------------------------
+
+test_that(".fa_parse_random handles crossed and nested terms", {
+    expect_equal(.fa_parse_random(NULL), character(0))
+    expect_equal(.fa_parse_random(~ (1 | Participant)), "Participant")
+    expect_equal(
+        .fa_parse_random(~ (1 | Participant) + (1 | Day)),
+        c("Participant", "Day")
+    )
+    expect_equal(
+        .fa_parse_random(~ (1 | Site / Participant)),
+        c("Site", "Site:Participant")
+    )
+    expect_equal(
+        .fa_parse_random(~ (1 | a / b / c)),
+        c("a", "a:b", "a:b:c")
+    )
+    expect_error(.fa_parse_random(~ (x | Participant)), "random intercepts")
+    expect_error(.fa_parse_random(~Participant), "\\(1 \\| group\\)")
+    expect_error(.fa_parse_random(y ~ (1 | Participant)), "one-sided")
+    expect_error(.fa_parse_random("Participant"), "one-sided")
+})
+
+test_that("fa_multilevel validates its inputs", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 5, n_t = 10)
+
+    expect_error(
+        fa_multilevel(d, random = ~ (1 | Nope), items = fa_items),
+        "Grouping variable\\(s\\) not found"
+    )
+    expect_error(
+        fa_multilevel(d, nfactors = 4, items = fa_items),
+        "too many"
+    )
+    expect_error(
+        fa_multilevel(d, nfactors = 0, items = fa_items),
+        "positive integer"
+    )
+    expect_error(
+        fa_multilevel(d, items = c("item1", "item2")),
+        "At least 3 items"
+    )
+    expect_error(
+        fa_multilevel(d, items = c("item1", "item2", "Participant")),
+        "must be numeric"
+    )
+    expect_error(
+        fa_multilevel(d, items = c(fa_items, "nope")),
+        "not found"
+    )
+    expect_error(
+        fa_multilevel(d, items = fa_items, rotate = "nonsense"),
+        "should be one of"
+    )
+    expect_error(
+        fa_multilevel(structure(list(), class = "experdyn_resampled")),
+        "before `resample_timeseries\\(\\)`"
+    )
+    expect_error(fa_multilevel(as.matrix(d[fa_items])), "data frame")
+})
