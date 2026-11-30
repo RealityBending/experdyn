@@ -37,7 +37,7 @@ temporal structure of psychological dynamics.}
 Useful links:
 \itemize{
   \item \url{https://github.com/RealityBending/experdyn}
-  \item \url{https://dominiquemakowski.github.io/experdyn/}
+  \item \url{https://realitybendinglab.com/experdyn/}
   \item Report bugs at \url{https://github.com/RealityBending/experdyn/issues}
 }
 

@@ -1,7 +1,7 @@
 home:
     strip_header: true # README already has the package name as h1
 
-url: https://dominiquemakowski.github.io/experdyn/
+url: https://realitybendinglab.com/experdyn/
 
 template:
     bootstrap: 5
