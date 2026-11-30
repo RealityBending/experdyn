@@ -1,0 +1,272 @@
+---
+title: "Dimension Reduction with Multilevel Factor Analysis"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Dimension Reduction with Multilevel Factor Analysis}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+has_pkgs <- requireNamespace("glmmTMB", quietly = TRUE) &&
+    requireNamespace("GPArotation", quietly = TRUE)
+knitr::opts_chunk$set(
+    collapse = TRUE,
+    comment = "#>",
+    fig.width = 7,
+    fig.height = 5,
+    eval = has_pkgs
+)
+# Inline numbers (only computed when the chunks are evaluated)
+num <- function(x, digits = 2) if (has_pkgs) round(x, digits) else "?"
+```
+
+Imagine you have a dataset containing the answers of 30 participants who,
+for 8 days, received 5 notifications a day asking them how *happy*,
+*cheerful*, *content*, *sad*, *energetic*, *alert*, *active* and *tired* they
+felt, on sliders from 0 to 100.
+
+That is 8 time series per participant. Before studying their dynamics (e.g.,
+with `make_statespace()` and `compute_rqa()`), you probably want to summarise
+these items with a few underlying dimensions, such as **valence** and
+**arousal**. Fewer dimensions make state-space reconstructions simpler and
+avoid the *curse of dimensionality*: in a space with many dimensions, states
+are rarely close to each other, and recurrence or entropy measures break down.
+
+Factor analysis is the natural tool for this, but there is a catch: the
+observations are **nested within participants**. Items can go together for
+two different reasons:
+
+- **Within-person** (moment to moment): when someone feels happier than
+  usual, they also tend to feel more cheerful than usual.
+- **Between-person** (stable differences): some people are, on average,
+  happier *and* more energetic than others.
+
+A regular factor analysis mixes both. `fa_multilevel()` separates them by fitting the factor
+analysis as a mixed model.
+
+## The data
+
+```{r, message = FALSE}
+library(experdyn)
+library(ggplot2)
+```
+
+We simulate the dataset described above. In the simulation, the
+moment-to-moment answers are driven by two correlated dimensions (valence and
+arousal, with a correlation of .30), whereas the stable differences between
+participants follow a single "general well-being" dimension.
+
+<details>
+<summary>Show the simulation code</summary>
+
+```{r simulate}
+set.seed(3)
+n_participants <- 30
+n_days <- 8
+prompts_per_day <- 5
+items <- c("Happy", "Cheerful", "Content", "Sad", "Energetic", "Alert", "Active", "Tired")
+
+# Moment-to-moment structure: two correlated dimensions, valence and arousal
+loadings_within <- cbind(
+    Valence = c(0.8, 0.8, 0.7, -0.7, 0, 0, 0, 0),
+    Arousal = c(0, 0, 0, 0, 0.6, 0.6, 0.5, -0.6)
+)
+# Stable differences between people: one general "well-being" dimension
+loadings_between <- c(0.6, 0.6, 0.5, -0.5, 0.5, 0.5, 0.4, -0.4)
+item_means <- c(60, 55, 60, 30, 50, 55, 45, 40)
+
+simulate_participant <- function(id) {
+    n <- n_days * prompts_per_day
+    # Momentary valence and arousal: correlated (r = .30) and carrying over
+    # from one prompt to the next (autocorrelation of .50)
+    shocks <- matrix(rnorm(n * 2), n, 2) %*% chol(matrix(c(1, .3, .3, 1), 2))
+    states <- shocks
+    for (t in 2:n) {
+        states[t, ] <- 0.5 * states[t - 1, ] + sqrt(1 - 0.5^2) * shocks[t, ]
+    }
+    # This participant's own average on each item
+    person <- loadings_between * rnorm(1) + rnorm(8, sd = 0.3)
+    y <- states %*% t(loadings_within) + matrix(rnorm(n * 8, sd = 0.5), n, 8)
+    y <- sweep(y, 2, person, "+")
+    # Answers on 0-100 sliders
+    y <- sweep(15 * y, 2, item_means, "+")
+    y <- round(pmin(pmax(y, 0), 100))
+    colnames(y) <- items
+    # 5 prompts a day, around 9:00, 12:00, 15:00, 18:00 and 21:00
+    times <- as.POSIXct("2025-03-03 09:00", tz = "UTC") +
+        rep(0:(n_days - 1), each = prompts_per_day) * 86400 +
+        rep(seq(0, 12, by = 3), times = n_days) * 3600 +
+        round(runif(n, -1800, 1800))
+    data.frame(Participant = sprintf("P%02d", id), Time = times, y)
+}
+
+data <- do.call(rbind, lapply(seq_len(n_participants), simulate_participant))
+data <- data[-sample(nrow(data), round(0.15 * nrow(data))), ] # missed prompts
+rownames(data) <- NULL
+```
+
+</details>
+
+```{r}
+head(data)
+```
+
+Each row is one answered notification (about 15% of the notifications were
+missed), with the participant, the time, and the 8 items.
+
+## Multilevel factor analysis
+
+We ask for 2 factors and tell `fa_multilevel()` that observations are grouped
+by participant, using the familiar mixed-model syntax:
+
+```{r efa}
+efa <- fa_multilevel(
+    data,
+    nfactors = 2,
+    random = ~ (1 | Participant),
+    items = items
+)
+efa
+```
+
+The output reads like a regular factor analysis:
+
+- **Loadings**: `F1` is valence (*Happy*, *Cheerful*, *Content*, and
+  negatively *Sad*) and `F2` is arousal (*Energetic*, *Alert*, *Active*, and
+  negatively *Tired*). These loadings describe how items **co-fluctuate
+  within a person**, around that person's own averages.
+- **Factor correlations**: valence and arousal correlate at
+  `r num(efa$Phi[1, 2])` from moment to moment (the simulation used .30).
+- **Variance decomposition**: the share of each item's variance that is due
+  to stable differences between participants (`Participant`, similar to an
+  intraclass correlation), to the factors, and to residual noise. Here, about
+  `r num(100 * mean(efa$variance$Participant), 0)`% of the variance reflects
+  stable differences between people.
+
+Behind the scenes, each participant gets their own average on each item
+(random intercepts), and the factors are estimated on the deviations from
+these averages.
+
+## Why not a regular factor analysis?
+
+Without the `random` argument (it defaults to `NULL`), `fa_multilevel()` runs a standard factor analysis (the same
+model as `stats::factanal()` or `psych::fa(fm = "ml")`), ignoring that
+observations come from the same participants:
+
+```{r efa-naive}
+efa_regular <- fa_multilevel(data, nfactors = 2, items = items, verbose = FALSE)
+
+data.frame(
+    Regular = round(unclass(efa_regular$loadings), 2),
+    Multilevel = round(unclass(efa$loadings), 2)
+)
+```
+
+The structure looks similar, but the regular analysis inflates the loadings
+and, above all, the correlation between valence and arousal:
+`r num(efa_regular$Phi[1, 2])` instead of `r num(efa$Phi[1, 2])`. This is
+because people who are generally happier also tend to be generally more
+energetic, and the regular analysis counts these stable differences as if
+they were moment-to-moment co-fluctuations.
+
+## How many factors?
+
+Because the model has a proper likelihood, solutions with different numbers
+of factors can be compared with information criteria such as the BIC (lower
+is better):
+
+```{r nfactors}
+efa_1 <- fa_multilevel(
+    data,
+    nfactors = 1,
+    random = ~ (1 | Participant),
+    items = items,
+    scores = FALSE,
+    verbose = FALSE
+)
+efa_3 <- fa_multilevel(
+    data,
+    nfactors = 3,
+    random = ~ (1 | Participant),
+    items = items,
+    scores = FALSE,
+    verbose = FALSE
+)
+
+data.frame(
+    Factors = 1:3,
+    BIC = sapply(list(efa_1, efa, efa_3), function(x) x$fit_indices[["BIC"]])
+)
+```
+
+The 2-factor solution has the lowest BIC, which matches the simulation.
+
+## Factor scores
+
+`$scores` contains one row per observation, with the factor scores in place
+of the items, and all the other columns (participant, time) kept. Let's give
+the factors their names:
+
+```{r scores}
+scores <- efa$scores
+names(scores)[match(c("F1", "F2"), names(scores))] <- c("Valence", "Arousal")
+head(scores)
+```
+
+These scores describe each participant's momentary state relative to their
+own averages:
+
+```{r plot-scores, fig.height = 5.5}
+long <- tidyr::pivot_longer(
+    scores[scores$Participant %in% c("P01", "P02", "P03"), ],
+    cols = c("Valence", "Arousal"),
+    names_to = "Dimension",
+    values_to = "Score"
+)
+
+ggplot(long, aes(x = Time, y = Score, color = Dimension)) +
+    geom_line() +
+    geom_point(size = 1) +
+    facet_wrap(~Participant, ncol = 1) +
+    labs(x = NULL, y = "Factor score (within-person)") +
+    theme_minimal()
+```
+
+## Next steps: dynamics
+
+The scores can go straight into the rest of the experdyn pipeline. Note that
+the factor analysis is run on the raw observations, **before** resampling:
+interpolated data points would artificially inflate the sample size.
+
+```{r pipeline}
+resampled <- resample_timeseries(
+    scores,
+    time_col = "Time",
+    participant_col = "Participant",
+    plot = FALSE,
+    verbose = FALSE
+)
+statespace <- make_statespace(resampled, delay = 1, dimensions = 2)
+statespace
+```
+
+From here, `compute_rqa()` and `compute_mvsampen()` characterise the
+dynamics of each participant in the valence-arousal space.
+
+## Good to know
+
+- **Several grouping variables** can be combined, crossed (e.g.,
+  `random = ~ (1 | Participant) + (1 | Day)` for events shared by everyone on
+  a given day) or nested (`random = ~ (1 | Site / Participant)`). Each
+  grouping variable needs enough levels: its item covariance matrix has to be
+  estimated.
+- **Missing answers** are handled by using all available responses.
+- **Items are treated as continuous.** Short Likert scales (e.g., 1-5) are
+  only approximately continuous.
+- **Autocorrelation** (carry-over from one prompt to the next) is not
+  modelled. This does not bias the loadings, but observations are treated
+  as exchangeable within each participant.
+- **Rotation**: the default is `"oblimin"` (correlated factors); other
+  rotations are available through `rotate` (e.g., `"varimax"`, `"promax"`,
+  `"geominQ"`).
