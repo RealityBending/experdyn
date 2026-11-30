@@ -390,6 +390,147 @@ test_that("scores = FALSE skips factor scores", {
 })
 
 # -----------------------------------------------------------------------------
+# Comparing numbers of factors
+# -----------------------------------------------------------------------------
+
+test_that("several nfactors return a comparison with the best solution", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data()
+
+    cmp <- fa_multilevel(
+        d,
+        nfactors = 1:3,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        scores = FALSE,
+        verbose = FALSE
+    )
+
+    expect_s3_class(cmp, "experdyn_fa_multilevel_comparison")
+    expect_named(cmp, c("performance", "best", "solutions"))
+    expect_named(cmp$solutions, c("n1", "n2", "n3"))
+    for (k in 1:3) {
+        expect_s3_class(cmp$solutions[[k]], "experdyn_fa_multilevel")
+        expect_equal(cmp$solutions[[k]]$nfactors, k)
+    }
+
+    perf <- cmp$performance
+    expect_s3_class(perf, "data.frame")
+    expect_named(
+        perf,
+        c(
+            "Factors",
+            "Parameters",
+            "logLik",
+            "AIC",
+            "BIC",
+            "Delta_BIC",
+            "BIC_weight",
+            "Explained",
+            "Converged"
+        )
+    )
+    expect_equal(perf$Factors, 1:3)
+    expect_equal(
+        perf$BIC,
+        unname(vapply(cmp$solutions, function(s) s$fit_indices[["BIC"]], 1))
+    )
+    expect_equal(sum(perf$BIC_weight), 1)
+    expect_equal(min(perf$Delta_BIC[perf$Converged]), 0)
+    expect_true(all(diff(perf$Parameters) > 0))
+    expect_true(all(perf$Explained > 0 & perf$Explained < 1))
+
+    # The simulated data have 2 within-person factors
+    expect_equal(cmp$best$nfactors, 2L)
+    expect_identical(cmp$best, cmp$solutions$n2)
+})
+
+test_that("nfactors vectors are sorted and de-duplicated", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 15, n_t = 20)
+    cmp <- fa_multilevel(
+        d,
+        nfactors = c(2, 1, 2),
+        random = ~ (1 | Participant),
+        items = fa_items,
+        scores = FALSE,
+        verbose = FALSE
+    )
+    expect_named(cmp$solutions, c("n1", "n2"))
+    expect_equal(cmp$performance$Factors, 1:2)
+})
+
+test_that("the best solution is chosen among converged solutions", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 15, n_t = 20)
+    cmp <- fa_multilevel(
+        d,
+        nfactors = 1:2,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        scores = FALSE,
+        verbose = FALSE
+    )
+    sols <- cmp$solutions
+    lowest <- which.min(cmp$performance$BIC)
+
+    sols[[lowest]]$converged <- FALSE
+    res <- .fa_comparison(sols)
+    expect_equal(res$best$nfactors, cmp$performance$Factors[-lowest])
+    expect_equal(res$performance$BIC_weight[lowest], 0)
+    expect_equal(sum(res$performance$BIC_weight), 1)
+
+    sols[[1]]$converged <- FALSE
+    sols[[2]]$converged <- FALSE
+    expect_warning(res <- .fa_comparison(sols), "None of the solutions")
+    expect_equal(res$best$nfactors, cmp$performance$Factors[lowest])
+})
+
+test_that("BIC is based on the number of observations", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 15, n_t = 20)
+    res <- fa_multilevel(
+        d,
+        nfactors = 2,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        scores = FALSE,
+        verbose = FALSE
+    )
+    fi <- res$fit_indices
+    expect_equal(
+        fi[["BIC"]],
+        -2 * fi[["logLik"]] + log(nrow(d)) * fi[["df"]]
+    )
+    expect_equal(fi[["AIC"]], stats::AIC(res$model))
+    # glmmTMB's BIC counts each item response as an observation
+    expect_gt(stats::BIC(res$model), fi[["BIC"]])
+})
+
+test_that("comparison print method runs and returns invisibly", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 15, n_t = 20)
+    cmp <- fa_multilevel(
+        d,
+        nfactors = 1:2,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        scores = FALSE,
+        verbose = FALSE
+    )
+    out <- capture.output(ret <- print(cmp))
+    expect_identical(ret, cmp)
+    expect_true(any(grepl("comparing numbers of factors", out)))
+    expect_true(any(grepl("<- best", out)))
+    expect_false(any(grepl("Converged", out))) # only shown if some failed
+})
+
+# -----------------------------------------------------------------------------
 # Items, rotations, printing
 # -----------------------------------------------------------------------------
 
@@ -530,6 +671,18 @@ test_that("fa_multilevel validates its inputs", {
     expect_error(
         fa_multilevel(d, nfactors = 0, items = fa_items),
         "positive integer"
+    )
+    expect_error(
+        fa_multilevel(d, nfactors = c(1, NA), items = fa_items),
+        "positive integer"
+    )
+    expect_error(
+        fa_multilevel(d, nfactors = 1.5, items = fa_items),
+        "positive integer"
+    )
+    expect_error(
+        fa_multilevel(d, nfactors = 1:4, items = fa_items),
+        "4 factors are too many"
     )
     expect_error(
         fa_multilevel(d, items = c("item1", "item2")),

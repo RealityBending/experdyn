@@ -153,6 +153,56 @@
 }
 
 
+# Compare solutions with different numbers of factors (a named list of
+# `experdyn_fa_multilevel` objects): performance table and best solution
+# (lowest BIC among the converged solutions).
+.fa_comparison <- function(solutions) {
+    fi <- t(vapply(
+        solutions,
+        function(s) s$fit_indices[c("logLik", "df", "AIC", "BIC")],
+        numeric(4L)
+    ))
+    converged <- vapply(solutions, function(s) s$converged, logical(1L))
+    candidates <- if (any(converged)) converged else rep(TRUE, length(solutions))
+    if (!any(converged)) {
+        warning(
+            "None of the solutions converged; the best solution is chosen ",
+            "among all of them.",
+            call. = FALSE
+        )
+    }
+
+    delta <- fi[, "BIC"] - min(fi[candidates, "BIC"])
+    w <- ifelse(candidates, exp(-0.5 * delta), 0)
+
+    performance <- data.frame(
+        Factors = vapply(solutions, function(s) s$nfactors, integer(1L)),
+        Parameters = as.integer(fi[, "df"]),
+        logLik = fi[, "logLik"],
+        AIC = fi[, "AIC"],
+        BIC = fi[, "BIC"],
+        Delta_BIC = delta,
+        BIC_weight = w / sum(w),
+        Explained = vapply(
+            solutions,
+            function(s) mean(s$communality),
+            numeric(1L)
+        ),
+        Converged = converged,
+        row.names = NULL
+    )
+
+    best <- which(candidates)[which.min(fi[candidates, "BIC"])]
+    out <- list(
+        performance = performance,
+        best = solutions[[best]],
+        solutions = solutions
+    )
+    class(out) <- "experdyn_fa_multilevel_comparison"
+    out
+}
+
+
 # =============================================================================
 # Exported functions
 # =============================================================================
@@ -196,8 +246,14 @@
 #' are missing are excluded and get `NA` factor scores.
 #'
 #' **Choosing the number of factors.** The model has a proper likelihood, so
-#' solutions with different `nfactors` can be compared with AIC/BIC (see
-#' `$fit_indices`).
+#' solutions with different numbers of factors can be compared with
+#' information criteria. Passing a vector to `nfactors` (e.g., `1:4`) fits all
+#' of them and returns a comparison (see *Value*); the best solution is the one
+#' with the lowest BIC. The BIC uses the number of observations (rows of
+#' `data`), as in standard factor analysis, rather than the number of item
+#' responses (which [glmmTMB::glmmTMB()] would count, over-penalising
+#' additional factors). The AIC is also reported, but it tends to favour too
+#' many factors in large samples.
 #'
 #' **Recommended use in experdyn.** Run `fa_multilevel()` on the raw data,
 #' *before* [resample_timeseries()]: interpolated data would artificially
@@ -218,8 +274,9 @@
 #'
 #' @param data A data frame with one row per observation (e.g., one ESM
 #'   prompt), item columns, and the grouping column(s) used in `random`.
-#' @param nfactors `[integer(1): 1]`\cr
-#'   Number of factors.
+#' @param nfactors `[integer: 1]`\cr
+#'   Number of factors. If several values are given (e.g., `1:4`), each
+#'   solution is fitted and compared (see *Value*).
 #' @param random `[formula or NULL: NULL]`\cr
 #'   One-sided formula of random intercepts, e.g. `~ (1 | Participant)`. Only
 #'   intercepts are supported (`(1 | group)`), possibly crossed or nested.
@@ -239,7 +296,8 @@
 #' @param ... Additional arguments passed to [glmmTMB::glmmTMB()] (e.g.,
 #'   `control`).
 #'
-#' @return An object of class `experdyn_fa_multilevel` — a named list with:
+#' @return With a single value of `nfactors`, an object of class
+#'   `experdyn_fa_multilevel` — a named list with:
 #'
 #'   | Element | Description |
 #'   |---------|-------------|
@@ -249,11 +307,20 @@
 #'   | `uniquenesses` | Within-level uniquenesses (`u2 = 1 - h2`). |
 #'   | `variance` | Data frame decomposing each item's total variance into the share due to each grouping variable, the factors, and the residual. |
 #'   | `scores` | `data` with the item columns replaced by factor scores (conditional modes, analogous to regression scores); `NULL` if `scores = FALSE`. |
-#'   | `fit_indices` | Named vector with `logLik`, `df`, `AIC`, `BIC`. |
+#'   | `fit_indices` | Named vector with `logLik`, `df` (number of parameters), `AIC`, `BIC` (based on the number of observations). |
 #'   | `converged` | Whether the optimiser converged. |
 #'   | `pd_hessian` | Whether the Hessian is positive definite. `FALSE` often means that a variance is estimated at zero (e.g., an item with no differences between groups); the loadings can still be usable. |
 #'   | `model` | The underlying `glmmTMB` model. |
 #'   | `items`, `nfactors`, `rotate`, `random`, `groups`, `n_obs`, `n_groups` | Settings and sample sizes. |
+#'
+#'   With several values of `nfactors`, an object of class
+#'   `experdyn_fa_multilevel_comparison` — a named list with:
+#'
+#'   | Element | Description |
+#'   |---------|-------------|
+#'   | `performance` | Data frame with one row per solution (printed by default): `Factors`, `Parameters`, `logLik`, `AIC`, `BIC`, `Delta_BIC` (difference from the lowest BIC), `BIC_weight` (relative support for each solution, summing to 1), `Explained` (proportion of the within-level item variance explained by the factors) and `Converged`. |
+#'   | `best` | The solution with the lowest BIC among the converged ones (an `experdyn_fa_multilevel` object). |
+#'   | `solutions` | List of all solutions, named `n` followed by their number of factors (e.g., `$solutions$n3` for the 3-factor solution). |
 #'
 #' @seealso [resample_timeseries()] to process the factor scores further.
 #'
@@ -320,13 +387,18 @@ fa_multilevel <- function(
     }
     if (
         !is.numeric(nfactors) ||
-            length(nfactors) != 1L ||
-            nfactors < 1 ||
-            nfactors != as.integer(nfactors)
+            length(nfactors) < 1L ||
+            anyNA(nfactors) ||
+            any(nfactors < 1) ||
+            any(nfactors != round(nfactors))
     ) {
-        stop("`nfactors` must be a single positive integer.", call. = FALSE)
+        stop(
+            "`nfactors` must be a positive integer, or a vector of positive ",
+            "integers (e.g., `1:4`).",
+            call. = FALSE
+        )
     }
-    nfactors <- as.integer(nfactors)
+    nfactors <- sort(unique(as.integer(nfactors)))
     rotate <- match.arg(
         rotate,
         choices = c("none", "varimax", "promax", .fa_gpa_rotations)
@@ -396,14 +468,42 @@ fa_multilevel <- function(
     if (p < 3L) {
         stop("At least 3 items are required.", call. = FALSE)
     }
-    if ((p - nfactors)^2 < (p + nfactors)) {
+    k_max <- max(nfactors)
+    if ((p - k_max)^2 < (p + k_max)) {
         stop(
-            nfactors,
+            k_max,
             " factors are too many for ",
             p,
             " items (the factor model would not be identified).",
             call. = FALSE
         )
+    }
+
+    # --- Several numbers of factors: fit each and compare ---
+    if (length(nfactors) > 1L) {
+        solutions <- lapply(nfactors, function(k) {
+            t0 <- Sys.time()
+            sol <- fa_multilevel(
+                data,
+                nfactors = k,
+                random = random,
+                rotate = rotate,
+                items = items,
+                scores = scores,
+                verbose = FALSE,
+                ...
+            )
+            if (verbose) {
+                message(sprintf(
+                    "Fitted %d factor(s) in %.1f seconds.",
+                    k,
+                    as.numeric(difftime(Sys.time(), t0, units = "secs"))
+                ))
+            }
+            sol
+        })
+        names(solutions) <- paste0("n", nfactors)
+        return(.fa_comparison(solutions))
     }
 
     x <- as.matrix(data[items])
@@ -567,12 +667,15 @@ fa_multilevel <- function(
         )
     }
 
+    # BIC with the number of observations (rows), as in standard factor
+    # analysis: stats::BIC() would count every item response
     ll <- stats::logLik(model)
+    n_par <- attr(ll, "df")
     fit_indices <- c(
         logLik = as.numeric(ll),
-        df = attr(ll, "df"),
-        AIC = stats::AIC(model),
-        BIC = stats::BIC(model)
+        df = n_par,
+        AIC = -2 * as.numeric(ll) + 2 * n_par,
+        BIC = -2 * as.numeric(ll) + log(length(observed_rows)) * n_par
     )
 
     out <- list(
@@ -681,5 +784,66 @@ print.experdyn_fa_multilevel <- function(x, digits = 2L, ...) {
     }
     cat("  glmmTMB model : use `$model`\n")
     cat("==================================================\n")
+    invisible(x)
+}
+
+
+#' Print an experdyn_fa_multilevel_comparison object
+#'
+#' @param x An `experdyn_fa_multilevel_comparison` object, returned by
+#'   [fa_multilevel()] when several values of `nfactors` are given.
+#' @param digits `[integer(1): 2]`\cr
+#'   Number of decimal places for `BIC_weight` and `Explained` (log-likelihood
+#'   and information criteria are shown with 1 decimal).
+#' @param ... Ignored.
+#'
+#' @return `x`, invisibly.
+#' @export
+print.experdyn_fa_multilevel_comparison <- function(x, digits = 2L, ...) {
+    best <- x$best
+    cat("===== Multilevel EFA: comparing numbers of factors =====\n")
+    cat(sprintf("  Items        : %d\n", length(best$items)))
+    cat(sprintf("  Observations : %d\n", best$n_obs))
+    if (length(best$groups) == 0L) {
+        cat("  Random       : none (standard EFA)\n")
+    } else {
+        cat(sprintf(
+            "  Random       : %s\n",
+            paste(deparse(best$random), collapse = "")
+        ))
+    }
+    cat(sprintf("  Rotation     : %s\n\n", best$rotate))
+
+    perf <- x$performance
+    tbl <- data.frame(
+        Factors = perf$Factors,
+        logLik = sprintf("%.1f", perf$logLik),
+        AIC = sprintf("%.1f", perf$AIC),
+        BIC = sprintf("%.1f", perf$BIC),
+        Delta_BIC = sprintf("%.1f", perf$Delta_BIC),
+        BIC_weight = formatC(perf$BIC_weight, format = "f", digits = digits),
+        Explained = formatC(perf$Explained, format = "f", digits = digits),
+        check.names = FALSE
+    )
+    if (!all(perf$Converged)) {
+        tbl$Converged <- ifelse(perf$Converged, "yes", "no")
+    }
+    tbl[[" "]] <- ifelse(perf$Factors == best$nfactors, "<- best", "")
+    print(tbl, row.names = FALSE, right = TRUE)
+    cat(
+        "\n  Explained: proportion of within-level item variance explained",
+        "by the factors.\n"
+    )
+
+    cat(sprintf(
+        "  Best solution (lowest BIC) : %d factor(s), use `$best`\n",
+        best$nfactors
+    ))
+    cat(sprintf(
+        "  All solutions              : `$solutions$%s` ... `$solutions$%s`\n",
+        names(x$solutions)[1L],
+        names(x$solutions)[length(x$solutions)]
+    ))
+    cat("========================================================\n")
     invisible(x)
 }

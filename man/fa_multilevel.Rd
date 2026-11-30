@@ -19,8 +19,9 @@ fa_multilevel(
 \item{data}{A data frame with one row per observation (e.g., one ESM
 prompt), item columns, and the grouping column(s) used in \code{random}.}
 
-\item{nfactors}{\verb{[integer(1): 1]}\cr
-Number of factors.}
+\item{nfactors}{\verb{[integer: 1]}\cr
+Number of factors. If several values are given (e.g., \code{1:4}), each
+solution is fitted and compared (see \emph{Value}).}
 
 \item{random}{\verb{[formula or NULL: NULL]}\cr
 One-sided formula of random intercepts, e.g. \code{~ (1 | Participant)}. Only
@@ -47,7 +48,8 @@ Print progress messages.}
 \code{control}).}
 }
 \value{
-An object of class \code{experdyn_fa_multilevel} — a named list with:\tabular{ll}{
+With a single value of \code{nfactors}, an object of class
+\code{experdyn_fa_multilevel} — a named list with:\tabular{ll}{
    Element \tab Description \cr
    \code{loadings} \tab Standardised, rotated loadings (items × factors; class \code{loadings}). \cr
    \code{Phi} \tab Factor correlation matrix. \cr
@@ -55,11 +57,20 @@ An object of class \code{experdyn_fa_multilevel} — a named list with:\tabular{
    \code{uniquenesses} \tab Within-level uniquenesses (\code{u2 = 1 - h2}). \cr
    \code{variance} \tab Data frame decomposing each item's total variance into the share due to each grouping variable, the factors, and the residual. \cr
    \code{scores} \tab \code{data} with the item columns replaced by factor scores (conditional modes, analogous to regression scores); \code{NULL} if \code{scores = FALSE}. \cr
-   \code{fit_indices} \tab Named vector with \code{logLik}, \code{df}, \code{AIC}, \code{BIC}. \cr
+   \code{fit_indices} \tab Named vector with \code{logLik}, \code{df} (number of parameters), \code{AIC}, \code{BIC} (based on the number of observations). \cr
    \code{converged} \tab Whether the optimiser converged. \cr
    \code{pd_hessian} \tab Whether the Hessian is positive definite. \code{FALSE} often means that a variance is estimated at zero (e.g., an item with no differences between groups); the loadings can still be usable. \cr
    \code{model} \tab The underlying \code{glmmTMB} model. \cr
    \code{items}, \code{nfactors}, \code{rotate}, \code{random}, \code{groups}, \code{n_obs}, \code{n_groups} \tab Settings and sample sizes. \cr
+}
+
+
+With several values of \code{nfactors}, an object of class
+\code{experdyn_fa_multilevel_comparison} — a named list with:\tabular{ll}{
+   Element \tab Description \cr
+   \code{performance} \tab Data frame with one row per solution (printed by default): \code{Factors}, \code{Parameters}, \code{logLik}, \code{AIC}, \code{BIC}, \code{Delta_BIC} (difference from the lowest BIC), \code{BIC_weight} (relative support for each solution, summing to 1), \code{Explained} (proportion of the within-level item variance explained by the factors) and \code{Converged}. \cr
+   \code{best} \tab The solution with the lowest BIC among the converged ones (an \code{experdyn_fa_multilevel} object). \cr
+   \code{solutions} \tab List of all solutions, named \code{n} followed by their number of factors (e.g., \verb{$solutions$n3} for the 3-factor solution). \cr
 }
 }
 \description{
@@ -99,8 +110,14 @@ maximum likelihood (all available responses are used). Rows where all items
 are missing are excluded and get \code{NA} factor scores.
 
 \strong{Choosing the number of factors.} The model has a proper likelihood, so
-solutions with different \code{nfactors} can be compared with AIC/BIC (see
-\verb{$fit_indices}).
+solutions with different numbers of factors can be compared with
+information criteria. Passing a vector to \code{nfactors} (e.g., \code{1:4}) fits all
+of them and returns a comparison (see \emph{Value}); the best solution is the one
+with the lowest BIC. The BIC uses the number of observations (rows of
+\code{data}), as in standard factor analysis, rather than the number of item
+responses (which \code{\link[glmmTMB:glmmTMB]{glmmTMB::glmmTMB()}} would count, over-penalising
+additional factors). The AIC is also reported, but it tends to favour too
+many factors in large samples.
 
 \strong{Recommended use in experdyn.} Run \code{fa_multilevel()} on the raw data,
 \emph{before} \code{\link[=resample_timeseries]{resample_timeseries()}}: interpolated data would artificially
