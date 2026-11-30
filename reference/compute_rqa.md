@@ -6,13 +6,13 @@ a multivariate state-space embedding, separately for each participant.
 RQA characterises the temporal organisation of a dynamical system by
 examining how often and in what patterns the system revisits previous
 states. The function accepts output from
-[`make_statespace()`](https://dominiquemakowski.github.io/experdyn/reference/make_statespace.md)
+[`make_statespace()`](https://realitybendinglab.com/experdyn/reference/make_statespace.md)
 directly — each row of the embedded matrix is treated as a point in the
 reconstructed state space.
 
 When multiple subseries exist per participant (e.g., from overnight
 breaks detected by
-[`resample_timeseries()`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md)),
+[`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md)),
 RQA is first computed within each subseries and then averaged to yield
 participant-level estimates.
 
@@ -36,7 +36,7 @@ compute_rqa(
 - data:
 
   An `experdyn_statespace` object returned by
-  [`make_statespace()`](https://dominiquemakowski.github.io/experdyn/reference/make_statespace.md),
+  [`make_statespace()`](https://realitybendinglab.com/experdyn/reference/make_statespace.md),
   or a data frame containing lagged columns named `*_lag0`, `*_lag1`,
   etc.
 
@@ -108,13 +108,13 @@ An object of class `experdyn_rqa` — a named list with:
 
 ## See also
 
-- [`make_statespace()`](https://dominiquemakowski.github.io/experdyn/reference/make_statespace.md)
+- [`make_statespace()`](https://realitybendinglab.com/experdyn/reference/make_statespace.md)
   for building the embedding passed to this function.
 
-- [`plot_rqa()`](https://dominiquemakowski.github.io/experdyn/reference/plot_rqa.md)
+- [`plot_rqa()`](https://realitybendinglab.com/experdyn/reference/plot_rqa.md)
   for visualising the recurrence structure.
 
-- [`compute_mvsampen()`](https://dominiquemakowski.github.io/experdyn/reference/compute_mvsampen.md)
+- [`compute_mvsampen()`](https://realitybendinglab.com/experdyn/reference/compute_mvsampen.md)
   for sample entropy, a complementary complexity measure.
 
 ## Examples

@@ -2,7 +2,7 @@ pandoc: '3.14'
 pkgdown: 2.2.1.9000
 pkgdown_sha: f69b62a7e74b58b42170284b6f3f56c674e7a3f8
 articles: {}
-last_built: 2026-11-30T08:56Z
+last_built: 2026-11-30T09:03Z
 urls:
-  reference: https://dominiquemakowski.github.io/experdyn/reference
-  article: https://dominiquemakowski.github.io/experdyn/articles
+  reference: https://realitybendinglab.com/experdyn/reference
+  article: https://realitybendinglab.com/experdyn/articles

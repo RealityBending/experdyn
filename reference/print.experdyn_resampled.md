@@ -1,7 +1,7 @@
 # Print method for `experdyn_resampled` objects
 
 Displays a concise summary of a resampled ESM time series produced by
-[`resample_timeseries()`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md).
+[`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md).
 
 ## Usage
 

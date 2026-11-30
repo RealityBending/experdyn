@@ -87,13 +87,13 @@ is treated as a variable** - no specific naming convention is required.
 ## Preprocessing
 
 Raw ESM data are irregularly sampled.
-[`resample_timeseries()`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md)
+[`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md)
 detects overnight gaps (by default \> 6 h), splits data into contiguous
 subseries, and interpolates each variable onto a regular 60-minute grid
 using natural cubic splines (linear interpolation is also available).
 
 \
-`resampled`` ``<-`` `[`resample_timeseries`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md)`(`\
+`resampled`` ``<-`` `[`resample_timeseries`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md)`(`\
 `    ``esm_data``,`\
 `    time_col ``=`` ``"timestamp"``,`\
 `    participant_col ``=`` ``"Participant"``,`\
@@ -118,7 +118,7 @@ Average Mutual Information) and embedding dimension $`m`$ (via False
 Nearest Neighbours) for each variable.
 
 \
-`params`` ``<-`` `[`estimate_embedding_parameters`](https://dominiquemakowski.github.io/experdyn/reference/estimate_embedding_parameters.md)`(``resampled``, plot ``=`` ``TRUE``)`\
+`params`` ``<-`` `[`estimate_embedding_parameters`](https://realitybendinglab.com/experdyn/reference/estimate_embedding_parameters.md)`(``resampled``, plot ``=`` ``TRUE``)`\
 `#> Registered S3 method overwritten by 'quantmod':`\
 `#>   method            from`\
 `#>   as.zoo.data.frame zoo`\
@@ -147,7 +147,7 @@ Nearest Neighbours) for each variable.
 ![](reference/figures/README-embed_params-1.png)
 
 Then, we can use
-[`make_statespace()`](https://dominiquemakowski.github.io/experdyn/reference/make_statespace.md)
+[`make_statespace()`](https://realitybendinglab.com/experdyn/reference/make_statespace.md)
 to apply Takens’ delay-embedding theorem: each point in the
 reconstructed state-space is a vector of lagged observations. In a real
 analysis you would pass `params$recommended_delay` and
@@ -156,7 +156,7 @@ is reproducible regardless of any randomness in the parameter estimation
 step.
 
 \
-`ss`` ``<-`` `[`make_statespace`](https://dominiquemakowski.github.io/experdyn/reference/make_statespace.md)`(`\
+`ss`` ``<-`` `[`make_statespace`](https://realitybendinglab.com/experdyn/reference/make_statespace.md)`(`\
 `    ``resampled``,`\
 `    delay      ``=`` ``1``,`\
 `    dimensions ``=`` ``2`\
@@ -173,12 +173,12 @@ step.
 `#> ============================================`
 
 The
-[`plot_statespace()`](https://dominiquemakowski.github.io/experdyn/reference/plot_statespace.md)
+[`plot_statespace()`](https://realitybendinglab.com/experdyn/reference/plot_statespace.md)
 function projects the high-dimensional embedding to 2-D using UMAP (or
 PCA as a fallback) so that the attractor geometry is visible.
 
 \
-[`plot_statespace`](https://dominiquemakowski.github.io/experdyn/reference/plot_statespace.md)`(``ss``, color_by ``=`` ``"ID"``)`
+[`plot_statespace`](https://realitybendinglab.com/experdyn/reference/plot_statespace.md)`(``ss``, color_by ``=`` ``"ID"``)`
 
 ![](reference/figures/README-plot_statespace-1.png)
 
@@ -190,7 +190,7 @@ MSE quantifies the complexity (unpredictability) of the signal. Higher
 values indicate more irregular, less predictable dynamics.
 
 \
-`mse`` ``<-`` `[`compute_mvsampen`](https://dominiquemakowski.github.io/experdyn/reference/compute_mvsampen.md)`(``ss``, r ``=`` ``0.2``)`\
+`mse`` ``<-`` `[`compute_mvsampen`](https://realitybendinglab.com/experdyn/reference/compute_mvsampen.md)`(``ss``, r ``=`` ``0.2``)`\
 `mse`\
 `#> ===== Multivariate Sample Entropy =====`\
 `#>   Statespace dimensions  : 2`\
@@ -225,7 +225,7 @@ previous states. Key measures:
   episodes).
 
 \
-`rqa`` ``<-`` `[`compute_rqa`](https://dominiquemakowski.github.io/experdyn/reference/compute_rqa.md)`(``ss``, r ``=`` ``1.5``, verbose ``=`` ``TRUE``)`\
+`rqa`` ``<-`` `[`compute_rqa`](https://realitybendinglab.com/experdyn/reference/compute_rqa.md)`(``ss``, r ``=`` ``1.5``, verbose ``=`` ``TRUE``)`\
 `#> --- RQA Complete ---`\
 `#>   Participants  : 4`\
 `#>   Series        : 4`\
@@ -255,7 +255,7 @@ diagonal lines indicate periodic recurrences; isolated points indicate
 stochastic behaviour.
 
 \
-[`plot_rqa`](https://dominiquemakowski.github.io/experdyn/reference/plot_rqa.md)`(``rqa``, facet_by ``=`` ``"participant"``)`
+[`plot_rqa`](https://realitybendinglab.com/experdyn/reference/plot_rqa.md)`(``rqa``, facet_by ``=`` ``"participant"``)`
 
 ![](reference/figures/README-plot_rqa-1.png)
 

@@ -28,7 +28,7 @@ plot_statespace(
 
   An `experdyn_statespace` object, or an embedded data frame (e.g.,
   `x$embedded` from
-  [`make_statespace()`](https://dominiquemakowski.github.io/experdyn/reference/make_statespace.md)).
+  [`make_statespace()`](https://realitybendinglab.com/experdyn/reference/make_statespace.md)).
 
 - method:
 

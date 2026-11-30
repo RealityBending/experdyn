@@ -4,13 +4,13 @@ Computes multivariate sample entropy (mvSampEn) from a pre-built
 state-space embedding, separately for each participant.
 
 **Input must be an `experdyn_statespace` object** from
-[`make_statespace()`](https://dominiquemakowski.github.io/experdyn/reference/make_statespace.md).
+[`make_statespace()`](https://realitybendinglab.com/experdyn/reference/make_statespace.md).
 The function does not perform any additional embedding — each row of the
 state-space matrix is already a trajectory point that encodes the
 optimal delay `τ` and dimension `d` chosen by
-[`estimate_embedding_parameters()`](https://dominiquemakowski.github.io/experdyn/reference/estimate_embedding_parameters.md)
+[`estimate_embedding_parameters()`](https://realitybendinglab.com/experdyn/reference/estimate_embedding_parameters.md)
 and applied by
-[`make_statespace()`](https://dominiquemakowski.github.io/experdyn/reference/make_statespace.md).
+[`make_statespace()`](https://realitybendinglab.com/experdyn/reference/make_statespace.md).
 SampEn is then computed directly on this sequence of trajectory points:
 
 - **B** = proportion of all point-pairs \\((i \ne j)\\) whose Chebyshev
@@ -43,7 +43,7 @@ compute_mvsampen(
 - data:
 
   An `experdyn_statespace` object returned by
-  [`make_statespace()`](https://dominiquemakowski.github.io/experdyn/reference/make_statespace.md).
+  [`make_statespace()`](https://realitybendinglab.com/experdyn/reference/make_statespace.md).
 
 - r:
 
@@ -81,11 +81,11 @@ An object of class `experdyn_mvsampen` with:
 
 ## See also
 
-- [`make_statespace()`](https://dominiquemakowski.github.io/experdyn/reference/make_statespace.md)
+- [`make_statespace()`](https://realitybendinglab.com/experdyn/reference/make_statespace.md)
   for building the state-space passed to this function.
 
-- [`estimate_embedding_parameters()`](https://dominiquemakowski.github.io/experdyn/reference/estimate_embedding_parameters.md)
+- [`estimate_embedding_parameters()`](https://realitybendinglab.com/experdyn/reference/estimate_embedding_parameters.md)
   to choose `delay` and `dimensions`.
 
-- [`compute_rqa()`](https://dominiquemakowski.github.io/experdyn/reference/compute_rqa.md)
+- [`compute_rqa()`](https://realitybendinglab.com/experdyn/reference/compute_rqa.md)
   for recurrence-based complexity measures.

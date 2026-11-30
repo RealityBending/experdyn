@@ -4,7 +4,7 @@ Estimates delay and embedding dimension (`m`) for each variable time
 series using functions from `nonlinearTseries`.
 
 The function is compatible with outputs from
-[`resample_timeseries()`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md)
+[`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md)
 and automatically accommodates participant-level subseries (`Series_ID`)
 when available.
 
@@ -26,7 +26,7 @@ estimate_embedding_parameters(
 - data:
 
   A data frame, or an object returned by
-  [`resample_timeseries()`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md).
+  [`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md).
   All numeric columns other than `ID`, `Series_ID`, and `time` are
   treated as variables to analyse.
 

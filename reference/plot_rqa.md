@@ -6,7 +6,7 @@ at time *i*. Diagonal lines indicate deterministic structure; vertical
 lines indicate laminar (intermittent) behaviour.
 
 The function accepts the `experdyn_rqa` object produced by
-[`compute_rqa()`](https://dominiquemakowski.github.io/experdyn/reference/compute_rqa.md),
+[`compute_rqa()`](https://realitybendinglab.com/experdyn/reference/compute_rqa.md),
 which stores the sparse recurrence coordinates computed during analysis.
 
 ## Usage
@@ -26,7 +26,7 @@ plot_rqa(
 - data:
 
   An `experdyn_rqa` object returned by
-  [`compute_rqa()`](https://dominiquemakowski.github.io/experdyn/reference/compute_rqa.md).
+  [`compute_rqa()`](https://realitybendinglab.com/experdyn/reference/compute_rqa.md).
 
 - facet_by:
 
@@ -59,5 +59,5 @@ object.
 
 ## See also
 
-[`compute_rqa()`](https://dominiquemakowski.github.io/experdyn/reference/compute_rqa.md)
+[`compute_rqa()`](https://realitybendinglab.com/experdyn/reference/compute_rqa.md)
 for computing the RQA object passed here.

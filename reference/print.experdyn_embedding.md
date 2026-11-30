@@ -2,7 +2,7 @@
 
 Displays recommended embedding parameters and variability diagnostics
 from
-[`estimate_embedding_parameters()`](https://dominiquemakowski.github.io/experdyn/reference/estimate_embedding_parameters.md).
+[`estimate_embedding_parameters()`](https://realitybendinglab.com/experdyn/reference/estimate_embedding_parameters.md).
 
 ## Usage
 

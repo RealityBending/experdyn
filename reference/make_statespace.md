@@ -4,7 +4,7 @@ Constructs a delayed-coordinate multivariate state-space embedding for
 each participant subseries.
 
 The function is compatible with objects returned by
-[`resample_timeseries()`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md).
+[`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md).
 When multiple participants/subseries are present, each subseries is
 embedded independently and then combined.
 
@@ -19,7 +19,7 @@ make_statespace(data, delay = 1, dimensions = 2)
 - data:
 
   A data frame, or an object returned by
-  [`resample_timeseries()`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md).
+  [`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md).
 
 - delay:
 

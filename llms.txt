@@ -87,13 +87,13 @@ is treated as a variable** - no specific naming convention is required.
 ## Preprocessing
 
 Raw ESM data are irregularly sampled.
-[`resample_timeseries()`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md)
+[`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md)
 detects overnight gaps (by default \> 6 h), splits data into contiguous
 subseries, and interpolates each variable onto a regular 60-minute grid
 using natural cubic splines (linear interpolation is also available).
 
 \
-`resampled`` ``<-`` `[`resample_timeseries`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md)`(`\
+`resampled`` ``<-`` `[`resample_timeseries`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md)`(`\
 `    ``esm_data``,`\
 `    time_col ``=`` ``"timestamp"``,`\
 `    participant_col ``=`` ``"Participant"``,`\
@@ -118,7 +118,7 @@ Average Mutual Information) and embedding dimension $`m`$ (via False
 Nearest Neighbours) for each variable.
 
 \
-`params`` ``<-`` `[`estimate_embedding_parameters`](https://dominiquemakowski.github.io/experdyn/reference/estimate_embedding_parameters.md)`(``resampled``, plot ``=`` ``TRUE``)`\
+`params`` ``<-`` `[`estimate_embedding_parameters`](https://realitybendinglab.com/experdyn/reference/estimate_embedding_parameters.md)`(``resampled``, plot ``=`` ``TRUE``)`\
 `#> Registered S3 method overwritten by 'quantmod':`\
 `#>   method            from`\
 `#>   as.zoo.data.frame zoo`\
@@ -147,7 +147,7 @@ Nearest Neighbours) for each variable.
 ![](reference/figures/README-embed_params-1.png)
 
 Then, we can use
-[`make_statespace()`](https://dominiquemakowski.github.io/experdyn/reference/make_statespace.md)
+[`make_statespace()`](https://realitybendinglab.com/experdyn/reference/make_statespace.md)
 to apply Takens’ delay-embedding theorem: each point in the
 reconstructed state-space is a vector of lagged observations. In a real
 analysis you would pass `params$recommended_delay` and
@@ -156,7 +156,7 @@ is reproducible regardless of any randomness in the parameter estimation
 step.
 
 \
-`ss`` ``<-`` `[`make_statespace`](https://dominiquemakowski.github.io/experdyn/reference/make_statespace.md)`(`\
+`ss`` ``<-`` `[`make_statespace`](https://realitybendinglab.com/experdyn/reference/make_statespace.md)`(`\
 `    ``resampled``,`\
 `    delay      ``=`` ``1``,`\
 `    dimensions ``=`` ``2`\
@@ -173,12 +173,12 @@ step.
 `#> ============================================`
 
 The
-[`plot_statespace()`](https://dominiquemakowski.github.io/experdyn/reference/plot_statespace.md)
+[`plot_statespace()`](https://realitybendinglab.com/experdyn/reference/plot_statespace.md)
 function projects the high-dimensional embedding to 2-D using UMAP (or
 PCA as a fallback) so that the attractor geometry is visible.
 
 \
-[`plot_statespace`](https://dominiquemakowski.github.io/experdyn/reference/plot_statespace.md)`(``ss``, color_by ``=`` ``"ID"``)`
+[`plot_statespace`](https://realitybendinglab.com/experdyn/reference/plot_statespace.md)`(``ss``, color_by ``=`` ``"ID"``)`
 
 ![](reference/figures/README-plot_statespace-1.png)
 
@@ -190,7 +190,7 @@ MSE quantifies the complexity (unpredictability) of the signal. Higher
 values indicate more irregular, less predictable dynamics.
 
 \
-`mse`` ``<-`` `[`compute_mvsampen`](https://dominiquemakowski.github.io/experdyn/reference/compute_mvsampen.md)`(``ss``, r ``=`` ``0.2``)`\
+`mse`` ``<-`` `[`compute_mvsampen`](https://realitybendinglab.com/experdyn/reference/compute_mvsampen.md)`(``ss``, r ``=`` ``0.2``)`\
 `mse`\
 `#> ===== Multivariate Sample Entropy =====`\
 `#>   Statespace dimensions  : 2`\
@@ -225,7 +225,7 @@ previous states. Key measures:
   episodes).
 
 \
-`rqa`` ``<-`` `[`compute_rqa`](https://dominiquemakowski.github.io/experdyn/reference/compute_rqa.md)`(``ss``, r ``=`` ``1.5``, verbose ``=`` ``TRUE``)`\
+`rqa`` ``<-`` `[`compute_rqa`](https://realitybendinglab.com/experdyn/reference/compute_rqa.md)`(``ss``, r ``=`` ``1.5``, verbose ``=`` ``TRUE``)`\
 `#> --- RQA Complete ---`\
 `#>   Participants  : 4`\
 `#>   Series        : 4`\
@@ -255,7 +255,7 @@ diagonal lines indicate periodic recurrences; isolated points indicate
 stochastic behaviour.
 
 \
-[`plot_rqa`](https://dominiquemakowski.github.io/experdyn/reference/plot_rqa.md)`(``rqa``, facet_by ``=`` ``"participant"``)`
+[`plot_rqa`](https://realitybendinglab.com/experdyn/reference/plot_rqa.md)`(``rqa``, facet_by ``=`` ``"participant"``)`
 
 ![](reference/figures/README-plot_rqa-1.png)
 
@@ -305,23 +305,23 @@ Issues](https://github.com/RealityBending/experdyn/issues).
 
 Regularise and clean raw ESM time series.
 
-- [`resample_timeseries()`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md)
+- [`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md)
   : Resample and Interpolate Irregularly Sampled ESM Time Series
 
 ## Dimension reduction
 
 Run a multilevel factor analysis (EFA) for longitudinal data.
 
-- [`fa_multilevel()`](https://dominiquemakowski.github.io/experdyn/reference/fa_multilevel.md)
+- [`fa_multilevel()`](https://realitybendinglab.com/experdyn/reference/fa_multilevel.md)
   : Multilevel Exploratory Factor Analysis
 
 ## Embedding
 
 Reconstruct the attractor via Takens delay-embedding.
 
-- [`estimate_embedding_parameters()`](https://dominiquemakowski.github.io/experdyn/reference/estimate_embedding_parameters.md)
+- [`estimate_embedding_parameters()`](https://realitybendinglab.com/experdyn/reference/estimate_embedding_parameters.md)
   : Estimate Optimal State-Space Embedding Parameters
-- [`make_statespace()`](https://dominiquemakowski.github.io/experdyn/reference/make_statespace.md)
+- [`make_statespace()`](https://realitybendinglab.com/experdyn/reference/make_statespace.md)
   : Build Multivariate State-Space Embedding
 
 ## Complexity measures
@@ -329,48 +329,48 @@ Reconstruct the attractor via Takens delay-embedding.
 Quantify the complexity and recurrence structure of state-space
 trajectories.
 
-- [`compute_mvsampen()`](https://dominiquemakowski.github.io/experdyn/reference/compute_mvsampen.md)
+- [`compute_mvsampen()`](https://realitybendinglab.com/experdyn/reference/compute_mvsampen.md)
   : Compute Multivariate Sample Entropy per Participant
-- [`compute_rqa()`](https://dominiquemakowski.github.io/experdyn/reference/compute_rqa.md)
+- [`compute_rqa()`](https://realitybendinglab.com/experdyn/reference/compute_rqa.md)
   : Compute Recurrence Quantification Analysis per Participant
 
 ## Visualisation
 
 Plot state-space attractors and recurrence plots.
 
-- [`plot_statespace()`](https://dominiquemakowski.github.io/experdyn/reference/plot_statespace.md)
+- [`plot_statespace()`](https://realitybendinglab.com/experdyn/reference/plot_statespace.md)
   : Plot Embedded State Space in 2D
-- [`plot_rqa()`](https://dominiquemakowski.github.io/experdyn/reference/plot_rqa.md)
+- [`plot_rqa()`](https://realitybendinglab.com/experdyn/reference/plot_rqa.md)
   : Plot Recurrence Plots Faceted by Participant or Series
 
 ## Print methods
 
 S3 print methods for experdyn objects.
 
-- [`print(`*`<experdyn_embedding>`*`)`](https://dominiquemakowski.github.io/experdyn/reference/print.experdyn_embedding.md)
+- [`print(`*`<experdyn_embedding>`*`)`](https://realitybendinglab.com/experdyn/reference/print.experdyn_embedding.md)
   :
 
   Print method for `experdyn_embedding` objects
 
-- [`print(`*`<experdyn_fa_multilevel>`*`)`](https://dominiquemakowski.github.io/experdyn/reference/print.experdyn_fa_multilevel.md)
+- [`print(`*`<experdyn_fa_multilevel>`*`)`](https://realitybendinglab.com/experdyn/reference/print.experdyn_fa_multilevel.md)
   : Print an experdyn_fa_multilevel object
 
-- [`print(`*`<experdyn_mvsampen>`*`)`](https://dominiquemakowski.github.io/experdyn/reference/print.experdyn_mvsampen.md)
+- [`print(`*`<experdyn_mvsampen>`*`)`](https://realitybendinglab.com/experdyn/reference/print.experdyn_mvsampen.md)
   :
 
   Print method for `experdyn_mvsampen` objects
 
-- [`print(`*`<experdyn_resampled>`*`)`](https://dominiquemakowski.github.io/experdyn/reference/print.experdyn_resampled.md)
+- [`print(`*`<experdyn_resampled>`*`)`](https://realitybendinglab.com/experdyn/reference/print.experdyn_resampled.md)
   :
 
   Print method for `experdyn_resampled` objects
 
-- [`print(`*`<experdyn_rqa>`*`)`](https://dominiquemakowski.github.io/experdyn/reference/print.experdyn_rqa.md)
+- [`print(`*`<experdyn_rqa>`*`)`](https://realitybendinglab.com/experdyn/reference/print.experdyn_rqa.md)
   :
 
   Print method for `experdyn_rqa` objects
 
-- [`print(`*`<experdyn_statespace>`*`)`](https://dominiquemakowski.github.io/experdyn/reference/print.experdyn_statespace.md)
+- [`print(`*`<experdyn_statespace>`*`)`](https://realitybendinglab.com/experdyn/reference/print.experdyn_statespace.md)
   :
 
   Print method for `experdyn_statespace` objects
@@ -381,7 +381,7 @@ Not exported; documented for contributors.
 
 ## Package
 
-- [`experdyn`](https://dominiquemakowski.github.io/experdyn/reference/experdyn-package.md)
-  [`experdyn-package`](https://dominiquemakowski.github.io/experdyn/reference/experdyn-package.md)
+- [`experdyn`](https://realitybendinglab.com/experdyn/reference/experdyn-package.md)
+  [`experdyn-package`](https://realitybendinglab.com/experdyn/reference/experdyn-package.md)
   : experdyn: Experiential Dynamics for ESM Time Series
 

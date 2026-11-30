@@ -131,11 +131,11 @@ so solutions with different `nfactors` can be compared with AIC/BIC (see
 
 **Recommended use in experdyn.** Run `fa_multilevel()` on the raw data,
 *before*
-[`resample_timeseries()`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md):
+[`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md):
 interpolated data would artificially inflate the sample size. The
 `$scores` data frame keeps the original non-item columns (participant,
 timestamp, ...), so it can be passed directly to
-[`resample_timeseries()`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md).
+[`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md).
 
 **Number of groups.** Each grouping variable gets an unstructured item
 covariance matrix (`p(p + 1) / 2` parameters for `p` items), which needs
@@ -150,7 +150,7 @@ Fitting can take a minute or more for large datasets.
 
 ## See also
 
-[`resample_timeseries()`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md)
+[`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md)
 to process the factor scores further.
 
 ## Examples
@@ -181,11 +181,11 @@ if (requireNamespace("glmmTMB", quietly = TRUE) &&
 #> Fitting the factor model with glmmTMB (may take a while)...
 #> Done in 5.0 seconds.
 #>   Participant Prompt          F1         F2
-#> 1           1      1  0.80337441  0.0221792
-#> 2           1      2  0.04801586  0.6121435
+#> 1           1      1  0.80337441  0.0221793
+#> 2           1      2  0.04801588  0.6121434
 #> 3           1      3  0.06353698 -0.2377482
-#> 4           1      4 -0.99414379  1.4109547
-#> 5           1      5 -1.36422762  0.3557540
-#> 6           1      6 -0.53137200 -0.3702923
+#> 4           1      4 -0.99414377  1.4109546
+#> 5           1      5 -1.36422757  0.3557539
+#> 6           1      6 -0.53137195 -0.3702923
 # }
 ```

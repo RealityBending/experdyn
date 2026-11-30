@@ -20,8 +20,8 @@ The package is organised around three main themes:
 
   Regularise and clean raw ESM time series before analysis, and reduce
   questionnaire items to within-person factor scores. Key functions:
-  [`resample_timeseries()`](https://dominiquemakowski.github.io/experdyn/reference/resample_timeseries.md),
-  [`fa_multilevel()`](https://dominiquemakowski.github.io/experdyn/reference/fa_multilevel.md).
+  [`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md),
+  [`fa_multilevel()`](https://realitybendinglab.com/experdyn/reference/fa_multilevel.md).
 
 - State-space methods:
 
@@ -40,7 +40,7 @@ Useful links:
 
 - <https://github.com/RealityBending/experdyn>
 
-- <https://dominiquemakowski.github.io/experdyn/>
+- <https://realitybendinglab.com/experdyn/>
 
 - Report bugs at <https://github.com/RealityBending/experdyn/issues>
 

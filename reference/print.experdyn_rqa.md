@@ -1,7 +1,7 @@
 # Print method for `experdyn_rqa` objects
 
 Displays a concise summary of RQA results produced by
-[`compute_rqa()`](https://dominiquemakowski.github.io/experdyn/reference/compute_rqa.md).
+[`compute_rqa()`](https://realitybendinglab.com/experdyn/reference/compute_rqa.md).
 
 ## Usage
 
