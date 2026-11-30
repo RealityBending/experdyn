@@ -1,5 +1,6 @@
 [![R-CMD-check](https://github.com/RealityBending/experdyn/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/RealityBending/experdyn/actions/workflows/R-CMD-check.yaml)
 [![pkgdown](https://github.com/RealityBending/experdyn/actions/workflows/pkgdown.yaml/badge.svg)](https://github.com/RealityBending/experdyn/actions/workflows/pkgdown.yaml)
+[![Documentation](https://img.shields.io/website?url=https%3A%2F%2Frealitybendinglab.com%2Fexperdyn%2F&label=documentation&up_message=online&down_message=offline)](https://realitybendinglab.com/experdyn/)
 
 **experdyn** provides tools for analysing ESM/EMA (Experience Sampling
 Method / Ecological Momentary Assessment) time series through the lens
@@ -385,3 +386,9 @@ Not exported; documented for contributors.
   [`experdyn-package`](https://realitybendinglab.com/experdyn/reference/experdyn-package.md)
   : experdyn: Experiential Dynamics for ESM Time Series
 
+# Articles
+
+### All vignettes
+
+- [Dimension Reduction with Multilevel Factor
+  Analysis](https://realitybendinglab.com/experdyn/articles/dimension_reduction.md):

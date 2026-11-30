@@ -179,7 +179,7 @@ if (requireNamespace("glmmTMB", quietly = TRUE) &&
     head(efa$scores)
 }
 #> Fitting the factor model with glmmTMB (may take a while)...
-#> Done in 5.0 seconds.
+#> Done in 5.1 seconds.
 #>   Participant Prompt          F1         F2
 #> 1           1      1  0.80337441  0.0221793
 #> 2           1      2  0.04801588  0.6121434
