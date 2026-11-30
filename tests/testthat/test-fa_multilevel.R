@@ -601,6 +601,125 @@ test_that("print method runs and returns invisibly", {
 })
 
 # -----------------------------------------------------------------------------
+# easystats compatibility (parameters, see)
+# -----------------------------------------------------------------------------
+
+test_that("model_parameters() returns a parameters_efa table", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    skip_if_not_installed("parameters")
+    d <- sim_fa_data(n_id = 15, n_t = 20)
+    empty <- c(3, 50)
+    d[empty, fa_items] <- NA
+    res <- fa_multilevel(
+        d,
+        nfactors = 2,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        verbose = FALSE
+    )
+    mp <- parameters::model_parameters(res)
+
+    expect_s3_class(mp, "parameters_efa")
+    expect_named(mp, c("Variable", "F1", "F2", "Complexity", "Uniqueness"))
+    expect_equal(mp$Variable, fa_items)
+    expect_equal(
+        as.matrix(mp[c("F1", "F2")]),
+        unclass(res$loadings),
+        ignore_attr = TRUE
+    )
+    expect_equal(mp$Uniqueness, unname(res$uniquenesses))
+    expect_identical(attr(mp, "model"), res)
+    expect_equal(attr(mp, "rotation"), "oblimin")
+    expect_equal(
+        unname(parameters::closest_component(mp)),
+        c(1, 1, 1, 2, 2, 2)
+    )
+
+    # Variance explained (accounting for the factor correlation) sums to the
+    # mean communality; factor correlations are in the summary
+    vs <- attr(mp, "summary")
+    expect_equal(vs$Component, c("F1", "F2"))
+    expect_equal(sum(vs$Variance), mean(res$communality), tolerance = 1e-10)
+    s <- summary(mp)
+    expect_equal(
+        as.matrix(attr(s, "factor_correlations")[c("F1", "F2")]),
+        res$Phi,
+        ignore_attr = TRUE
+    )
+
+    # predict() gives the factor scores, aligned with the rows of the data
+    sc <- predict(mp)
+    expect_equal(nrow(sc), nrow(d))
+    expect_equal(sc$F1, res$scores$F1)
+    expect_equal(sc$F2, res$scores$F2)
+    expect_true(all(is.na(sc[empty, ])))
+    expect_equal(nrow(predict(mp, keep_na = FALSE)), nrow(d) - 2L)
+
+    # Printing options, and the comparison object (best solution)
+    out <- capture.output(print(parameters::model_parameters(
+        res,
+        sort = TRUE,
+        threshold = 0.3
+    )))
+    expect_true(any(grepl("Rotated loadings from Factor Analysis", out)))
+    expect_true(any(grepl("2 latent factors", out)))
+    cmp <- .fa_comparison(list(n2 = res))
+    expect_equal(parameters::model_parameters(cmp), mp, ignore_attr = TRUE)
+})
+
+test_that("model_parameters() handles a single factor and no scores", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    skip_if_not_installed("parameters")
+    d <- sim_fa_data(n_id = 15, n_t = 15)
+    res <- fa_multilevel(
+        d,
+        nfactors = 1,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        scores = FALSE,
+        verbose = FALSE
+    )
+    mp <- parameters::model_parameters(res)
+    expect_named(mp, c("Variable", "F1", "Complexity", "Uniqueness"))
+    expect_equal(attr(mp, "rotation"), "none")
+    expect_equal(mp$Complexity, rep(1, 6))
+    expect_null(attr(mp, "scores"))
+    expect_equal(
+        attr(mp, "summary")$Variance,
+        mean(res$communality),
+        tolerance = 1e-10
+    )
+})
+
+test_that("see plots the loadings", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    skip_if_not_installed("parameters")
+    skip_if_not_installed("see")
+    d <- sim_fa_data(n_id = 15, n_t = 15)
+    res <- fa_multilevel(
+        d,
+        nfactors = 2,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        scores = FALSE,
+        verbose = FALSE
+    )
+    mp <- parameters::model_parameters(res)
+
+    for (type in c("bar", "line")) {
+        p <- plot(mp, type = type)
+        expect_s3_class(p, "ggplot")
+        expect_no_error(ggplot2::ggplot_build(p))
+    }
+    skip_if_not_installed("ggraph")
+    skip_if_not_installed("tidygraph")
+    expect_no_error(ggplot2::ggplot_build(plot(mp, type = "graph")))
+})
+
+# -----------------------------------------------------------------------------
 # Several random factors (light check)
 # -----------------------------------------------------------------------------
 

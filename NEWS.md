@@ -11,6 +11,11 @@
   `nfactors` (e.g., `1:4`) fits and compares the solutions (AIC, BIC, BIC
   weights, variance explained), returning the best one (lowest BIC) and all
   the others.
+* `parameters::model_parameters()` methods for `fa_multilevel()` results,
+  returning the loadings in the same format as `parameters::factor_analysis()`.
+  They work with the rest of easystats: `summary()`, `predict()`,
+  `closest_component()`, `convert_efa_to_cfa()`, and `plot()` from the see
+  package.
 * New vignette: *Dimension Reduction with Multilevel Factor Analysis*.
 
 # experdyn 0.1.0

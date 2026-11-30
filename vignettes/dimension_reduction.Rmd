@@ -10,6 +10,12 @@ vignette: >
 ```{r setup, include = FALSE}
 has_pkgs <- requireNamespace("glmmTMB", quietly = TRUE) &&
     requireNamespace("GPArotation", quietly = TRUE)
+has_easystats <- has_pkgs &&
+    requireNamespace("parameters", quietly = TRUE) &&
+    requireNamespace("see", quietly = TRUE)
+has_ggraph <- has_easystats &&
+    requireNamespace("ggraph", quietly = TRUE) &&
+    requireNamespace("tidygraph", quietly = TRUE)
 knitr::opts_chunk$set(
     collapse = TRUE,
     comment = "#>",
@@ -147,6 +153,46 @@ The output reads like a regular factor analysis:
 Behind the scenes, each participant gets their own average on each item
 (random intercepts), and the factors are estimated on the deviations from
 these averages.
+
+## Tables and plots
+
+The results work with the [easystats](https://easystats.github.io/easystats/)
+ecosystem. `model_parameters()`, from the *parameters* package, returns the
+loadings in the same format as `parameters::factor_analysis()`. Here, we sort
+the items by factor and hide the loadings below .30, and `display()` formats
+them as a table for reports:
+
+```{r loadings-table, eval = has_easystats}
+library(parameters)
+
+loadings <- model_parameters(efa, sort = TRUE, threshold = 0.3)
+display(loadings)
+```
+
+`summary()` gives the variance explained by each factor, and the correlation
+between the factors:
+
+```{r loadings-summary, eval = has_easystats}
+display(summary(loadings))
+```
+
+As with the output of `fa_multilevel()`, these loadings and the variance
+explained describe the **within-person** level: the "total variance" is the
+moment-to-moment variance of the items, once the stable differences between
+participants have been removed.
+
+The *see* package plots the loadings, either as bars:
+
+```{r loadings-bar, eval = has_easystats, fig.height = 4}
+plot(loadings)
+```
+
+or as a diagram (which needs the *ggraph* and *tidygraph* packages), where we
+can also name the factors:
+
+```{r loadings-graph, eval = has_ggraph, fig.height = 5.5, warning = FALSE}
+plot(loadings, type = "graph", names_factors = c("Valence", "Arousal"))
+```
 
 ## Why not a regular factor analysis?
 

@@ -25,6 +25,7 @@ reference:
       desc: "Run a multilevel factor analysis (EFA) for longitudinal data."
       contents:
           - fa_multilevel
+          - model_parameters.experdyn_fa_multilevel
     - title: "Embedding"
       desc: "Reconstruct the attractor via Takens delay-embedding."
       contents:

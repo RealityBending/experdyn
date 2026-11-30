@@ -203,6 +203,63 @@
 }
 
 
+# Represent a solution with the elements of a psych::fa() result, so that
+# parameters::model_parameters() can process it with its `fa` method (and the
+# result works with the rest of easystats). Factor scores are kept for the
+# observed rows only (as with psych), and `complete` flags those rows.
+.fa_as_psych <- function(x) {
+    L <- unclass(x$loadings)
+    p <- nrow(L)
+    k <- ncol(L)
+
+    # Variance accounted for, computed like psych::fa() (accounting for the
+    # factor correlations with oblique rotations)
+    ss <- diag(x$Phi %*% crossprod(L))
+    names(ss) <- colnames(L)
+    vaccounted <- rbind(`SS loadings` = ss, `Proportion Var` = ss / p)
+    if (k > 1L) {
+        vaccounted <- rbind(
+            vaccounted,
+            `Cumulative Var` = cumsum(ss / p),
+            `Proportion Explained` = ss / sum(ss),
+            `Cumulative Proportion` = cumsum(ss / sum(ss))
+        )
+    }
+
+    scores <- NULL
+    complete <- NULL
+    if (!is.null(x$scores)) {
+        scores <- as.matrix(x$scores[colnames(L)])
+        complete <- stats::complete.cases(scores)
+        scores <- scores[complete, , drop = FALSE]
+        rownames(scores) <- NULL
+    }
+
+    out <- list(
+        loadings = x$loadings,
+        Phi = x$Phi,
+        factors = k,
+        # Eigenvalues of the common part (reduced correlation matrix)
+        values = eigen(
+            L %*% x$Phi %*% t(L),
+            symmetric = TRUE,
+            only.values = TRUE
+        )$values,
+        Vaccounted = vaccounted,
+        communality = x$communality,
+        uniquenesses = x$uniquenesses,
+        # Hofmann's index of complexity, as in psych::fa()
+        complexity = rowSums(L^2)^2 / rowSums(L^4),
+        # A single factor is not rotated
+        rotation = if (k == 1L) "none" else x$rotate,
+        scores = scores,
+        fn = "fa"
+    )
+    class(out) <- c("psych", "fa")
+    list(fa = out, complete = complete)
+}
+
+
 # =============================================================================
 # Exported functions
 # =============================================================================
@@ -323,6 +380,10 @@
 #'   | `solutions` | List of all solutions, named `n` followed by their number of factors (e.g., `$solutions$n3` for the 3-factor solution). |
 #'
 #' @seealso [resample_timeseries()] to process the factor scores further.
+#'   [model_parameters()][model_parameters.experdyn_fa_multilevel] to get the
+#'   loadings as a \pkg{parameters} table, which can be plotted with
+#'   \pkg{see} and processed like the output of
+#'   [parameters::factor_analysis()].
 #'
 #' @examples
 #' \donttest{
@@ -846,4 +907,109 @@ print.experdyn_fa_multilevel_comparison <- function(x, digits = 2L, ...) {
     ))
     cat("========================================================\n")
     invisible(x)
+}
+
+
+#' Loadings of a multilevel factor analysis as a parameters table
+#'
+#' @description
+#' Methods for [parameters::model_parameters()], returning the loadings of
+#' [fa_multilevel()] in the same format as [parameters::factor_analysis()]
+#' (an object of class `parameters_efa`). The result can then be used with
+#' the usual \pkg{easystats} tools: printing (with `threshold`, `sort`,
+#' `labels`), `summary()` (variance explained and factor correlations),
+#' `predict()` (factor scores), [parameters::closest_component()],
+#' [parameters::convert_efa_to_cfa()], and `plot()` from the \pkg{see}
+#' package (`type = "bar"`, `"line"` or `"graph"`).
+#'
+#' @details
+#' As in the print method of [fa_multilevel()], the loadings, uniquenesses
+#' and variance explained are **within-level** quantities when `random` is
+#' used (relative to the observation-level variance of each item, once the
+#' differences between groups are removed).
+#'
+#' `predict()` without `newdata` returns the factor scores (one row per row of
+#' the original data, `NA` for rows with all items missing). Scores for new
+#' data are not available. The `fa_multilevel()` object is stored in the
+#' `model` attribute.
+#'
+#' For a comparison of several numbers of factors (`nfactors = 1:4`), the
+#' parameters of the best solution (`$best`) are returned.
+#'
+#' @param model An object returned by [fa_multilevel()].
+#' @param sort `[logical(1): FALSE]`\cr
+#'   Sort the items by their main factor.
+#' @param threshold `[numeric(1), "max" or NULL: NULL]`\cr
+#'   Loadings below this (absolute) value are hidden when printing; `"max"`
+#'   only shows the highest loading of each item.
+#' @param labels `[character or NULL: NULL]`\cr
+#'   Labels for the items (e.g., the questions), added as a `Label` column.
+#' @param verbose `[logical(1): TRUE]`\cr
+#'   Toggle warnings.
+#' @param ... Passed to [parameters::model_parameters()].
+#'
+#' @return A data frame of class `parameters_efa`, with one row per item: the
+#'   loadings on each factor, the item `Complexity` (Hofmann's index) and its
+#'   `Uniqueness`.
+#'
+#' @examples
+#' \donttest{
+#' if (requireNamespace("glmmTMB", quietly = TRUE) &&
+#'     requireNamespace("GPArotation", quietly = TRUE) &&
+#'     requireNamespace("parameters", quietly = TRUE)) {
+#'     set.seed(1)
+#'     L <- cbind(c(.8, .7, .6, 0, 0, 0), c(0, 0, 0, .8, .7, .6))
+#'     d <- do.call(rbind, lapply(1:30, function(i) {
+#'         f <- matrix(rnorm(30 * 2), 30, 2)
+#'         y <- f %*% t(L) + matrix(rnorm(30 * 6, sd = .6), 30, 6)
+#'         y <- sweep(y, 2, rnorm(6, sd = .7), `+`)
+#'         data.frame(Participant = i, Prompt = 1:30, y)
+#'     }))
+#'     efa <- fa_multilevel(
+#'         d,
+#'         nfactors = 2,
+#'         random = ~ (1 | Participant),
+#'         items = paste0("X", 1:6),
+#'         verbose = FALSE
+#'     )
+#'
+#'     loadings <- parameters::model_parameters(efa, sort = TRUE, threshold = 0.3)
+#'     print(loadings)
+#'     print(summary(loadings))
+#'     print(head(predict(loadings))) # factor scores
+#'
+#'     if (requireNamespace("see", quietly = TRUE)) {
+#'         print(plot(loadings))
+#'     }
+#' }
+#' }
+#'
+#' @exportS3Method parameters::model_parameters
+model_parameters.experdyn_fa_multilevel <- function(
+    model,
+    sort = FALSE,
+    threshold = NULL,
+    labels = NULL,
+    verbose = TRUE,
+    ...
+) {
+    as_fa <- .fa_as_psych(model)
+    out <- parameters::model_parameters(
+        as_fa$fa,
+        sort = sort,
+        threshold = threshold,
+        labels = labels,
+        verbose = verbose,
+        ...
+    )
+    attr(out, "model") <- model
+    attr(out, "complete_cases") <- as_fa$complete
+    out
+}
+
+
+#' @rdname model_parameters.experdyn_fa_multilevel
+#' @exportS3Method parameters::model_parameters
+model_parameters.experdyn_fa_multilevel_comparison <- function(model, ...) {
+    parameters::model_parameters(model$best, ...)
 }

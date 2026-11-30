@@ -25,11 +25,15 @@ Imports:
     tidyr
 Suggests:
     glmmTMB,
+    ggraph,
     GPArotation,
     knitr,
+    parameters,
     psych,
     rmarkdown,
+    see,
     testthat (>= 3.0.0),
+    tidygraph,
     uwot
 VignetteBuilder: knitr
 Config/testthat/edition: 3

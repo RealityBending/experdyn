@@ -164,4 +164,8 @@ if (requireNamespace("glmmTMB", quietly = TRUE) &&
 }
 \seealso{
 \code{\link[=resample_timeseries]{resample_timeseries()}} to process the factor scores further.
+\link[=model_parameters.experdyn_fa_multilevel]{model_parameters()} to get the
+loadings as a \pkg{parameters} table, which can be plotted with
+\pkg{see} and processed like the output of
+\code{\link[parameters:principal_components]{parameters::factor_analysis()}}.
 }
