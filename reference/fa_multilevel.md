@@ -171,6 +171,10 @@ Fitting can take a minute or more for large datasets.
 
 [`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md)
 to process the factor scores further.
+[model_parameters()](https://realitybendinglab.com/experdyn/reference/model_parameters.experdyn_fa_multilevel.md)
+to get the loadings as a parameters table, which can be plotted with see
+and processed like the output of
+[`parameters::factor_analysis()`](https://easystats.github.io/parameters/reference/principal_components.html).
 
 ## Examples
 
@@ -198,7 +202,7 @@ if (requireNamespace("glmmTMB", quietly = TRUE) &&
     head(efa$scores)
 }
 #> Fitting the factor model with glmmTMB (may take a while)...
-#> Done in 4.9 seconds.
+#> Done in 3.4 seconds.
 #>   Participant Prompt          F1         F2
 #> 1           1      1  0.80337441  0.0221792
 #> 2           1      2  0.04801586  0.6121435

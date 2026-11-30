@@ -123,7 +123,7 @@ mixed-model syntax:
 `    items ``=`` ``items`\
 `)`\
 `#> Fitting the factor model with glmmTMB (may take a while)...`\
-`#> Done in 10.2 seconds.`\
+`#> Done in 7.1 seconds.`\
 `efa`\
 `#> ===== Multilevel Exploratory Factor Analysis =====`\
 `#>   Items        : 8`\
@@ -185,6 +185,84 @@ The output reads like a regular factor analysis:
 Behind the scenes, each participant gets their own average on each item
 (random intercepts), and the factors are estimated on the deviations
 from these averages.
+
+## Tables and plots
+
+The results work with the
+[easystats](https://easystats.github.io/easystats/) ecosystem.
+[`model_parameters()`](https://easystats.github.io/parameters/reference/model_parameters.html),
+from the *parameters* package, returns the loadings in the same format
+as
+[`parameters::factor_analysis()`](https://easystats.github.io/parameters/reference/principal_components.html).
+Here, we sort the items by factor and hide the loadings below .30, and
+[`display()`](https://easystats.github.io/insight/reference/display.html)
+formats them as a table for reports:
+
+\
+[`library`](https://rdrr.io/r/base/library.html)`(`[`parameters`](https://easystats.github.io/parameters/)`)`\
+\
+`loadings`` ``<-`` `[`model_parameters`](https://easystats.github.io/parameters/reference/model_parameters.html)`(``efa``, sort ``=`` ``TRUE``, threshold ``=`` ``0.3``)`\
+[`display`](https://easystats.github.io/insight/reference/display.html)`(``loadings``)`
+
+| Variable  |    F1 |    F2 | Complexity | Uniqueness |
+|:----------|------:|------:|-----------:|-----------:|
+| Happy     |  0.82 |       |       1.00 |       0.33 |
+| Cheerful  |  0.82 |       |       1.00 |       0.31 |
+| Content   |  0.79 |       |       1.00 |       0.38 |
+| Sad       | -0.77 |       |       1.00 |       0.41 |
+| Tired     |       | -0.78 |       1.00 |       0.40 |
+| Alert     |       |  0.74 |       1.00 |       0.45 |
+| Energetic |       |  0.74 |       1.00 |       0.45 |
+| Active    |       |  0.66 |       1.00 |       0.55 |
+
+Rotated loadings from Factor Analysis (oblimin-rotation) {.table}
+
+The 2 latent factors (oblimin rotation) accounted for 59.07% of the
+total variance of the original data (F1 = 32.19%, F2 = 26.88%).
+
+[`summary()`](https://rdrr.io/r/base/summary.html) gives the variance
+explained by each factor, and the correlation between the factors:
+
+\
+[`display`](https://easystats.github.io/insight/reference/display.html)`(`[`summary`](https://rdrr.io/r/base/summary.html)`(``loadings``)``)`
+
+| Parameter                       |  F1   |  F2   |
+|:--------------------------------|:-----:|:-----:|
+| Eigenvalues                     | 2.926 | 1.800 |
+| Variance Explained              | 0.322 | 0.269 |
+| Variance Explained (Cumulative) | 0.322 | 0.591 |
+| Variance Explained (Proportion) | 0.545 | 0.455 |
+
+(Explained) Variance of Components {.table}
+
+| Factor |  F1   |  F2   |
+|:-------|:-----:|:-----:|
+| F1     | 1.000 | 0.219 |
+| F2     | 0.219 | 1.000 |
+
+Factor Correlations {.table}
+
+As with the output of
+[`fa_multilevel()`](https://realitybendinglab.com/experdyn/reference/fa_multilevel.md),
+these loadings and the variance explained describe the **within-person**
+level: the “total variance” is the moment-to-moment variance of the
+items, once the stable differences between participants have been
+removed.
+
+The *see* package plots the loadings, either as bars:
+
+\
+[`plot`](https://rdrr.io/r/graphics/plot.default.html)`(``loadings``)`
+
+![](dimension_reduction_files/figure-html/loadings-bar-1.png)
+
+or as a diagram (which needs the *ggraph* and *tidygraph* packages),
+where we can also name the factors:
+
+\
+[`plot`](https://rdrr.io/r/graphics/plot.default.html)`(``loadings``, type ``=`` ``"graph"``, names_factors ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"Valence"``, ``"Arousal"``)``)`
+
+![](dimension_reduction_files/figure-html/loadings-graph-1.png)
 
 ## Why not a regular factor analysis?
 

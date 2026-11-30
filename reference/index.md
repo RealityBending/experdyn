@@ -13,6 +13,9 @@ Run a multilevel factor analysis (EFA) for longitudinal data.
 
 - [`fa_multilevel()`](https://realitybendinglab.com/experdyn/reference/fa_multilevel.md)
   : Multilevel Exploratory Factor Analysis
+- [`model_parameters(`*`<experdyn_fa_multilevel>`*`)`](https://realitybendinglab.com/experdyn/reference/model_parameters.experdyn_fa_multilevel.md)
+  [`model_parameters(`*`<experdyn_fa_multilevel_comparison>`*`)`](https://realitybendinglab.com/experdyn/reference/model_parameters.experdyn_fa_multilevel.md)
+  : Loadings of a multilevel factor analysis as a parameters table
 
 ## Embedding
 

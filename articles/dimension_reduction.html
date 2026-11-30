@@ -193,7 +193,7 @@ syntax:</p>
 <span>    items <span class="op">=</span> <span class="va">items</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; Fitting the factor model with glmmTMB (may take a while)...</span></span>
-<span><span class="co">#&gt; Done in 10.2 seconds.</span></span>
+<span><span class="co">#&gt; Done in 7.1 seconds.</span></span>
 <span><span class="va">efa</span></span>
 <span><span class="co">#&gt; ===== Multilevel Exploratory Factor Analysis =====</span></span>
 <span><span class="co">#&gt;   Items        : 8</span></span>
@@ -261,6 +261,160 @@ item (random intercepts), and the factors are estimated on the
 deviations from these averages.</p>
 </div>
 <div class="section level2">
+<h2 id="tables-and-plots">Tables and plots<a class="anchor" aria-label="anchor" href="#tables-and-plots"></a>
+</h2>
+<p>The results work with the <a href="https://easystats.github.io/easystats/" class="external-link">easystats</a> ecosystem.
+<code><a href="https://easystats.github.io/parameters/reference/model_parameters.html" class="external-link">model_parameters()</a></code>, from the <em>parameters</em> package,
+returns the loadings in the same format as
+<code><a href="https://easystats.github.io/parameters/reference/principal_components.html" class="external-link">parameters::factor_analysis()</a></code>. Here, we sort the items by
+factor and hide the loadings below .30, and <code><a href="https://easystats.github.io/insight/reference/display.html" class="external-link">display()</a></code>
+formats them as a table for reports:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://easystats.github.io/parameters/" class="external-link">parameters</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">loadings</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://easystats.github.io/parameters/reference/model_parameters.html" class="external-link">model_parameters</a></span><span class="op">(</span><span class="va">efa</span>, sort <span class="op">=</span> <span class="cn">TRUE</span>, threshold <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://easystats.github.io/insight/reference/display.html" class="external-link">display</a></span><span class="op">(</span><span class="va">loadings</span><span class="op">)</span></span></code></pre></div>
+<table class="table">
+<caption>Rotated loadings from Factor Analysis
+(oblimin-rotation)</caption>
+<thead><tr class="header">
+<th align="left">Variable</th>
+<th align="right">F1</th>
+<th align="right">F2</th>
+<th align="right">Complexity</th>
+<th align="right">Uniqueness</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">Happy</td>
+<td align="right">0.82</td>
+<td align="right"></td>
+<td align="right">1.00</td>
+<td align="right">0.33</td>
+</tr>
+<tr class="even">
+<td align="left">Cheerful</td>
+<td align="right">0.82</td>
+<td align="right"></td>
+<td align="right">1.00</td>
+<td align="right">0.31</td>
+</tr>
+<tr class="odd">
+<td align="left">Content</td>
+<td align="right">0.79</td>
+<td align="right"></td>
+<td align="right">1.00</td>
+<td align="right">0.38</td>
+</tr>
+<tr class="even">
+<td align="left">Sad</td>
+<td align="right">-0.77</td>
+<td align="right"></td>
+<td align="right">1.00</td>
+<td align="right">0.41</td>
+</tr>
+<tr class="odd">
+<td align="left">Tired</td>
+<td align="right"></td>
+<td align="right">-0.78</td>
+<td align="right">1.00</td>
+<td align="right">0.40</td>
+</tr>
+<tr class="even">
+<td align="left">Alert</td>
+<td align="right"></td>
+<td align="right">0.74</td>
+<td align="right">1.00</td>
+<td align="right">0.45</td>
+</tr>
+<tr class="odd">
+<td align="left">Energetic</td>
+<td align="right"></td>
+<td align="right">0.74</td>
+<td align="right">1.00</td>
+<td align="right">0.45</td>
+</tr>
+<tr class="even">
+<td align="left">Active</td>
+<td align="right"></td>
+<td align="right">0.66</td>
+<td align="right">1.00</td>
+<td align="right">0.55</td>
+</tr>
+</tbody>
+</table>
+<p>The 2 latent factors (oblimin rotation) accounted for 59.07% of the
+total variance of the original data (F1 = 32.19%, F2 = 26.88%).</p>
+<p><code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> gives the variance explained by each factor,
+and the correlation between the factors:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://easystats.github.io/insight/reference/display.html" class="external-link">display</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">loadings</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<table class="table">
+<caption>(Explained) Variance of Components</caption>
+<thead><tr class="header">
+<th align="left">Parameter</th>
+<th align="center">F1</th>
+<th align="center">F2</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">Eigenvalues</td>
+<td align="center">2.926</td>
+<td align="center">1.800</td>
+</tr>
+<tr class="even">
+<td align="left">Variance Explained</td>
+<td align="center">0.322</td>
+<td align="center">0.269</td>
+</tr>
+<tr class="odd">
+<td align="left">Variance Explained (Cumulative)</td>
+<td align="center">0.322</td>
+<td align="center">0.591</td>
+</tr>
+<tr class="even">
+<td align="left">Variance Explained (Proportion)</td>
+<td align="center">0.545</td>
+<td align="center">0.455</td>
+</tr>
+</tbody>
+</table>
+<table class="table">
+<caption>Factor Correlations</caption>
+<thead><tr class="header">
+<th align="left">Factor</th>
+<th align="center">F1</th>
+<th align="center">F2</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">F1</td>
+<td align="center">1.000</td>
+<td align="center">0.219</td>
+</tr>
+<tr class="even">
+<td align="left">F2</td>
+<td align="center">0.219</td>
+<td align="center">1.000</td>
+</tr>
+</tbody>
+</table>
+<p>As with the output of <code><a href="../reference/fa_multilevel.html">fa_multilevel()</a></code>, these loadings
+and the variance explained describe the <strong>within-person</strong>
+level: the “total variance” is the moment-to-moment variance of the
+items, once the stable differences between participants have been
+removed.</p>
+<p>The <em>see</em> package plots the loadings, either as bars:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">loadings</span><span class="op">)</span></span></code></pre></div>
+<p><img src="dimension_reduction_files/figure-html/loadings-bar-1.png" class="r-plt" alt="" width="672"></p>
+<p>or as a diagram (which needs the <em>ggraph</em> and
+<em>tidygraph</em> packages), where we can also name the factors:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">loadings</span>, type <span class="op">=</span> <span class="st">"graph"</span>, names_factors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Valence"</span>, <span class="st">"Arousal"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><img src="dimension_reduction_files/figure-html/loadings-graph-1.png" class="r-plt" alt="" width="672"></p>
+</div>
+<div class="section level2">
 <h2 id="why-not-a-regular-factor-analysis">Why not a regular factor analysis?<a class="anchor" aria-label="anchor" href="#why-not-a-regular-factor-analysis"></a>
 </h2>
 <p>Without the <code>random</code> argument (it defaults to
@@ -268,7 +422,7 @@ deviations from these averages.</p>
 analysis (the same model as <code><a href="https://rdrr.io/r/stats/factanal.html" class="external-link">stats::factanal()</a></code> or
 <code>psych::fa(fm = "ml")</code>), ignoring that observations come from
 the same participants:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">efa_regular</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fa_multilevel.html">fa_multilevel</a></span><span class="op">(</span><span class="va">data</span>, nfactors <span class="op">=</span> <span class="fl">2</span>, items <span class="op">=</span> <span class="va">items</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
@@ -297,7 +451,7 @@ co-fluctuations.</p>
 <p>Because the model has a proper likelihood, solutions with different
 numbers of factors can be compared with information criteria. Give
 <code>nfactors</code> a range of values to fit and compare them all:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">efa_k</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fa_multilevel.html">fa_multilevel</a></span><span class="op">(</span></span>
 <span>    <span class="va">data</span>,</span>
 <span>    nfactors <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span>,</span>
@@ -334,7 +488,7 @@ factor would add little. The best solution is available as
 <p><code>$scores</code> contains one row per observation, with the
 factor scores in place of the items, and all the other columns
 (participant, time) kept. Let’s give the factors their names:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">scores</span> <span class="op">&lt;-</span> <span class="va">efa</span><span class="op">$</span><span class="va">scores</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">scores</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"F1"</span>, <span class="st">"F2"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">scores</span><span class="op">)</span><span class="op">)</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Valence"</span>, <span class="st">"Arousal"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">scores</span><span class="op">)</span></span>
@@ -347,7 +501,7 @@ factor scores in place of the items, and all the other columns
 <span><span class="co">#&gt; 6         P01 2025-03-04 15:27:25  1.39993360  0.3221333</span></span></code></pre></div>
 <p>These scores describe each participant’s momentary state relative to
 their own averages:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">long</span> <span class="op">&lt;-</span> <span class="fu">tidyr</span><span class="fu">::</span><span class="fu"><a href="https://tidyr.tidyverse.org/reference/pivot_longer.html" class="external-link">pivot_longer</a></span><span class="op">(</span></span>
 <span>    <span class="va">scores</span><span class="op">[</span><span class="va">scores</span><span class="op">$</span><span class="va">Participant</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"P01"</span>, <span class="st">"P02"</span>, <span class="st">"P03"</span><span class="op">)</span>, <span class="op">]</span>,</span>
 <span>    cols <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Valence"</span>, <span class="st">"Arousal"</span><span class="op">)</span>,</span>
@@ -370,7 +524,7 @@ their own averages:</p>
 Note that the factor analysis is run on the raw observations,
 <strong>before</strong> resampling: interpolated data points would
 artificially inflate the sample size.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">resampled</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/resample_timeseries.html">resample_timeseries</a></span><span class="op">(</span></span>
 <span>    <span class="va">scores</span>,</span>
 <span>    time_col <span class="op">=</span> <span class="st">"Time"</span>,</span>
