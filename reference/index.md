@@ -54,6 +54,9 @@ S3 print methods for experdyn objects.
 - [`print(`*`<experdyn_fa_multilevel>`*`)`](https://realitybendinglab.com/experdyn/reference/print.experdyn_fa_multilevel.md)
   : Print an experdyn_fa_multilevel object
 
+- [`print(`*`<experdyn_fa_multilevel_comparison>`*`)`](https://realitybendinglab.com/experdyn/reference/print.experdyn_fa_multilevel_comparison.md)
+  : Print an experdyn_fa_multilevel_comparison object
+
 - [`print(`*`<experdyn_mvsampen>`*`)`](https://realitybendinglab.com/experdyn/reference/print.experdyn_mvsampen.md)
   :
 

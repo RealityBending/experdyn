@@ -193,7 +193,7 @@ syntax:</p>
 <span>    items <span class="op">=</span> <span class="va">items</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; Fitting the factor model with glmmTMB (may take a while)...</span></span>
-<span><span class="co">#&gt; Done in 10.4 seconds.</span></span>
+<span><span class="co">#&gt; Done in 10.2 seconds.</span></span>
 <span><span class="va">efa</span></span>
 <span><span class="co">#&gt; ===== Multilevel Exploratory Factor Analysis =====</span></span>
 <span><span class="co">#&gt;   Items        : 8</span></span>
@@ -233,7 +233,7 @@ syntax:</p>
 <span><span class="co">#&gt;     Active        0.33    0.30     0.37</span></span>
 <span><span class="co">#&gt;      Tired        0.27    0.44     0.30</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Fit: logLik = -8177.4, AIC = 16488.7, BIC = 16958.2 (df = 67)</span></span>
+<span><span class="co">#&gt; Fit: logLik = -8177.4, AIC = 16488.7, BIC = 16818.8 (df = 67)</span></span>
 <span><span class="co">#&gt;   Factor scores : use `$scores`</span></span>
 <span><span class="co">#&gt;   glmmTMB model : use `$model`</span></span>
 <span><span class="co">#&gt; ==================================================</span></span></code></pre></div>
@@ -295,36 +295,38 @@ co-fluctuations.</p>
 <h2 id="how-many-factors">How many factors?<a class="anchor" aria-label="anchor" href="#how-many-factors"></a>
 </h2>
 <p>Because the model has a proper likelihood, solutions with different
-numbers of factors can be compared with information criteria such as the
-BIC (lower is better):</p>
+numbers of factors can be compared with information criteria. Give
+<code>nfactors</code> a range of values to fit and compare them all:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">efa_1</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fa_multilevel.html">fa_multilevel</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="va">efa_k</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fa_multilevel.html">fa_multilevel</a></span><span class="op">(</span></span>
 <span>    <span class="va">data</span>,</span>
-<span>    nfactors <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>    nfactors <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span>,</span>
 <span>    random <span class="op">=</span> <span class="op">~</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">Participant</span><span class="op">)</span>,</span>
 <span>    items <span class="op">=</span> <span class="va">items</span>,</span>
-<span>    scores <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>    verbose <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
-<span><span class="va">efa_3</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fa_multilevel.html">fa_multilevel</a></span><span class="op">(</span></span>
-<span>    <span class="va">data</span>,</span>
-<span>    nfactors <span class="op">=</span> <span class="fl">3</span>,</span>
-<span>    random <span class="op">=</span> <span class="op">~</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">Participant</span><span class="op">)</span>,</span>
-<span>    items <span class="op">=</span> <span class="va">items</span>,</span>
-<span>    scores <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>    verbose <span class="op">=</span> <span class="cn">FALSE</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>    Factors <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span>,</span>
-<span>    BIC <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">efa_1</span>, <span class="va">efa</span>, <span class="va">efa_3</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="va">x</span><span class="op">$</span><span class="va">fit_indices</span><span class="op">[[</span><span class="st">"BIC"</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="op">)</span></span>
-<span><span class="co">#&gt;   Factors      BIC</span></span>
-<span><span class="co">#&gt; 1       1 18160.80</span></span>
-<span><span class="co">#&gt; 2       2 16958.17</span></span>
-<span><span class="co">#&gt; 3       3 17006.82</span></span></code></pre></div>
-<p>The 2-factor solution has the lowest BIC, which matches the
-simulation.</p>
+<span><span class="va">efa_k</span></span>
+<span><span class="co">#&gt; ===== Multilevel EFA: comparing numbers of factors =====</span></span>
+<span><span class="co">#&gt;   Items        : 8</span></span>
+<span><span class="co">#&gt;   Observations : 1020</span></span>
+<span><span class="co">#&gt;   Random       : ~(1 | Participant)</span></span>
+<span><span class="co">#&gt;   Rotation     : oblimin</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Factors  logLik     AIC     BIC Delta_BIC BIC_weight Explained        </span></span>
+<span><span class="co">#&gt;        1 -8810.2 17740.4 18036.0    1217.2       0.00      0.34        </span></span>
+<span><span class="co">#&gt;        2 -8177.4 16488.7 16818.8       0.0       1.00      0.59 &lt;- best</span></span>
+<span><span class="co">#&gt;        3 -8174.7 16495.3 16855.0      36.2       0.00      0.64        </span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;   Explained: proportion of within-level item variance explained by the factors.</span></span>
+<span><span class="co">#&gt;   Best solution (lowest BIC) : 2 factor(s), use `$best`</span></span>
+<span><span class="co">#&gt;   All solutions              : `$solutions$n1` ... `$solutions$n3`</span></span>
+<span><span class="co">#&gt; ========================================================</span></span></code></pre></div>
+<p>The 2-factor solution has the lowest BIC (lower is better), which
+matches the simulation. <code>BIC_weight</code> expresses the relative
+support for each solution, and <code>Explained</code> shows that a third
+factor would add little. The best solution is available as
+<code>efa_k$best</code>, and all of them in <code>efa_k$solutions</code>
+(e.g., <code>efa_k$solutions$n3</code> for the 3-factor solution).</p>
 </div>
 <div class="section level2">
 <h2 id="factor-scores">Factor scores<a class="anchor" aria-label="anchor" href="#factor-scores"></a>
@@ -337,11 +339,11 @@ factor scores in place of the items, and all the other columns
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">scores</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"F1"</span>, <span class="st">"F2"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">scores</span><span class="op">)</span><span class="op">)</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Valence"</span>, <span class="st">"Arousal"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">scores</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   Participant                Time     Valence    Arousal</span></span>
-<span><span class="co">#&gt; 1         P01 2025-03-03 09:27:08 -0.38176733  0.4403415</span></span>
-<span><span class="co">#&gt; 2         P01 2025-03-03 11:53:59 -0.54970298 -0.8182211</span></span>
+<span><span class="co">#&gt; 1         P01 2025-03-03 09:27:08 -0.38176734  0.4403415</span></span>
+<span><span class="co">#&gt; 2         P01 2025-03-03 11:53:59 -0.54970299 -0.8182211</span></span>
 <span><span class="co">#&gt; 3         P01 2025-03-03 14:48:59 -0.05782853  1.2723020</span></span>
-<span><span class="co">#&gt; 4         P01 2025-03-03 17:43:07 -0.85100891 -0.2103002</span></span>
-<span><span class="co">#&gt; 5         P01 2025-03-04 08:30:40 -0.28213127 -0.8814343</span></span>
+<span><span class="co">#&gt; 4         P01 2025-03-03 17:43:07 -0.85100892 -0.2103002</span></span>
+<span><span class="co">#&gt; 5         P01 2025-03-04 08:30:40 -0.28213128 -0.8814343</span></span>
 <span><span class="co">#&gt; 6         P01 2025-03-04 15:27:25  1.39993360  0.3221333</span></span></code></pre></div>
 <p>These scores describe each participant’s momentary state relative to
 their own averages:</p>

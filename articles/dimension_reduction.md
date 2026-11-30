@@ -123,7 +123,7 @@ mixed-model syntax:
 `    items ``=`` ``items`\
 `)`\
 `#> Fitting the factor model with glmmTMB (may take a while)...`\
-`#> Done in 10.4 seconds.`\
+`#> Done in 10.2 seconds.`\
 `efa`\
 `#> ===== Multilevel Exploratory Factor Analysis =====`\
 `#>   Items        : 8`\
@@ -163,7 +163,7 @@ mixed-model syntax:
 `#>     Active        0.33    0.30     0.37`\
 `#>      Tired        0.27    0.44     0.30`\
 `#> `\
-`#> Fit: logLik = -8177.4, AIC = 16488.7, BIC = 16958.2 (df = 67)`\
+`#> Fit: logLik = -8177.4, AIC = 16488.7, BIC = 16818.8 (df = 67)`\
 `` #>   Factor scores : use `$scores` ``\
 `` #>   glmmTMB model : use `$model` ``\
 `#> ==================================================`
@@ -222,37 +222,40 @@ co-fluctuations.
 ## How many factors?
 
 Because the model has a proper likelihood, solutions with different
-numbers of factors can be compared with information criteria such as the
-BIC (lower is better):
+numbers of factors can be compared with information criteria. Give
+`nfactors` a range of values to fit and compare them all:
 
 \
-`efa_1`` ``<-`` `[`fa_multilevel`](https://realitybendinglab.com/experdyn/reference/fa_multilevel.md)`(`\
+`efa_k`` ``<-`` `[`fa_multilevel`](https://realitybendinglab.com/experdyn/reference/fa_multilevel.md)`(`\
 `    ``data``,`\
-`    nfactors ``=`` ``1``,`\
+`    nfactors ``=`` ``1``:``3``,`\
 `    random ``=`` ``~`` ``(``1`` ``|`` ``Participant``)``,`\
 `    items ``=`` ``items``,`\
-`    scores ``=`` ``FALSE``,`\
 `    verbose ``=`` ``FALSE`\
 `)`\
-`efa_3`` ``<-`` `[`fa_multilevel`](https://realitybendinglab.com/experdyn/reference/fa_multilevel.md)`(`\
-`    ``data``,`\
-`    nfactors ``=`` ``3``,`\
-`    random ``=`` ``~`` ``(``1`` ``|`` ``Participant``)``,`\
-`    items ``=`` ``items``,`\
-`    scores ``=`` ``FALSE``,`\
-`    verbose ``=`` ``FALSE`\
-`)`\
-\
-[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`    Factors ``=`` ``1``:``3``,`\
-`    BIC ``=`` `[`sapply`](https://rdrr.io/r/base/lapply.html)`(`[`list`](https://rdrr.io/r/base/list.html)`(``efa_1``, ``efa``, ``efa_3``)``, ``function``(``x``)`` ``x``$``fit_indices``[[``"BIC"``]``]``)`\
-`)`\
-`#>   Factors      BIC`\
-`#> 1       1 18160.80`\
-`#> 2       2 16958.17`\
-`#> 3       3 17006.82`
+`efa_k`\
+`#> ===== Multilevel EFA: comparing numbers of factors =====`\
+`#>   Items        : 8`\
+`#>   Observations : 1020`\
+`#>   Random       : ~(1 | Participant)`\
+`#>   Rotation     : oblimin`\
+`#> `\
+`#>  Factors  logLik     AIC     BIC Delta_BIC BIC_weight Explained        `\
+`#>        1 -8810.2 17740.4 18036.0    1217.2       0.00      0.34        `\
+`#>        2 -8177.4 16488.7 16818.8       0.0       1.00      0.59 <- best`\
+`#>        3 -8174.7 16495.3 16855.0      36.2       0.00      0.64        `\
+`#> `\
+`#>   Explained: proportion of within-level item variance explained by the factors.`\
+`` #>   Best solution (lowest BIC) : 2 factor(s), use `$best` ``\
+`` #>   All solutions              : `$solutions$n1` ... `$solutions$n3` ``\
+`#> ========================================================`
 
-The 2-factor solution has the lowest BIC, which matches the simulation.
+The 2-factor solution has the lowest BIC (lower is better), which
+matches the simulation. `BIC_weight` expresses the relative support for
+each solution, and `Explained` shows that a third factor would add
+little. The best solution is available as `efa_k$best`, and all of them
+in `efa_k$solutions` (e.g., `efa_k$solutions$n3` for the 3-factor
+solution).
 
 ## Factor scores
 
@@ -265,11 +268,11 @@ Let’s give the factors their names:
 [`names`](https://rdrr.io/r/base/names.html)`(``scores``)``[`[`match`](https://rdrr.io/r/base/match.html)`(`[`c`](https://rdrr.io/r/base/c.html)`(``"F1"``, ``"F2"``)``, `[`names`](https://rdrr.io/r/base/names.html)`(``scores``)``)``]`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``"Valence"``, ``"Arousal"``)`\
 [`head`](https://rdrr.io/r/utils/head.html)`(``scores``)`\
 `#>   Participant                Time     Valence    Arousal`\
-`#> 1         P01 2025-03-03 09:27:08 -0.38176733  0.4403415`\
-`#> 2         P01 2025-03-03 11:53:59 -0.54970298 -0.8182211`\
+`#> 1         P01 2025-03-03 09:27:08 -0.38176734  0.4403415`\
+`#> 2         P01 2025-03-03 11:53:59 -0.54970299 -0.8182211`\
 `#> 3         P01 2025-03-03 14:48:59 -0.05782853  1.2723020`\
-`#> 4         P01 2025-03-03 17:43:07 -0.85100891 -0.2103002`\
-`#> 5         P01 2025-03-04 08:30:40 -0.28213127 -0.8814343`\
+`#> 4         P01 2025-03-03 17:43:07 -0.85100892 -0.2103002`\
+`#> 5         P01 2025-03-04 08:30:40 -0.28213128 -0.8814343`\
 `#> 6         P01 2025-03-04 15:27:25  1.39993360  0.3221333`
 
 These scores describe each participant’s momentary state relative to

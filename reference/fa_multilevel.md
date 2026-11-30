@@ -40,8 +40,9 @@ fa_multilevel(
 
 - nfactors:
 
-  `[integer(1): 1]`\
-  Number of factors.
+  `[integer: 1]`\
+  Number of factors. If several values are given (e.g., `1:4`), each
+  solution is fitted and compared (see *Value*).
 
 - random:
 
@@ -82,7 +83,8 @@ fa_multilevel(
 
 ## Value
 
-An object of class `experdyn_fa_multilevel` — a named list with:
+With a single value of `nfactors`, an object of class
+`experdyn_fa_multilevel` — a named list with:
 
 |  |  |
 |----|----|
@@ -93,11 +95,21 @@ An object of class `experdyn_fa_multilevel` — a named list with:
 | `uniquenesses` | Within-level uniquenesses (`u2 = 1 - h2`). |
 | `variance` | Data frame decomposing each item's total variance into the share due to each grouping variable, the factors, and the residual. |
 | `scores` | `data` with the item columns replaced by factor scores (conditional modes, analogous to regression scores); `NULL` if `scores = FALSE`. |
-| `fit_indices` | Named vector with `logLik`, `df`, `AIC`, `BIC`. |
+| `fit_indices` | Named vector with `logLik`, `df` (number of parameters), `AIC`, `BIC` (based on the number of observations). |
 | `converged` | Whether the optimiser converged. |
 | `pd_hessian` | Whether the Hessian is positive definite. `FALSE` often means that a variance is estimated at zero (e.g., an item with no differences between groups); the loadings can still be usable. |
 | `model` | The underlying `glmmTMB` model. |
 | `items`, `nfactors`, `rotate`, `random`, `groups`, `n_obs`, `n_groups` | Settings and sample sizes. |
+
+With several values of `nfactors`, an object of class
+`experdyn_fa_multilevel_comparison` — a named list with:
+
+|  |  |
+|----|----|
+| Element | Description |
+| `performance` | Data frame with one row per solution (printed by default): `Factors`, `Parameters`, `logLik`, `AIC`, `BIC`, `Delta_BIC` (difference from the lowest BIC), `BIC_weight` (relative support for each solution, summing to 1), `Explained` (proportion of the within-level item variance explained by the factors) and `Converged`. |
+| `best` | The solution with the lowest BIC among the converged ones (an `experdyn_fa_multilevel` object). |
+| `solutions` | List of all solutions, named `n` followed by their number of factors (e.g., `$solutions$n3` for the 3-factor solution). |
 
 ## Details
 
@@ -126,8 +138,15 @@ Rows where all items are missing are excluded and get `NA` factor
 scores.
 
 **Choosing the number of factors.** The model has a proper likelihood,
-so solutions with different `nfactors` can be compared with AIC/BIC (see
-`$fit_indices`).
+so solutions with different numbers of factors can be compared with
+information criteria. Passing a vector to `nfactors` (e.g., `1:4`) fits
+all of them and returns a comparison (see *Value*); the best solution is
+the one with the lowest BIC. The BIC uses the number of observations
+(rows of `data`), as in standard factor analysis, rather than the number
+of item responses (which
+[`glmmTMB::glmmTMB()`](https://rdrr.io/pkg/glmmTMB/man/glmmTMB.html)
+would count, over-penalising additional factors). The AIC is also
+reported, but it tends to favour too many factors in large samples.
 
 **Recommended use in experdyn.** Run `fa_multilevel()` on the raw data,
 *before*
@@ -179,13 +198,13 @@ if (requireNamespace("glmmTMB", quietly = TRUE) &&
     head(efa$scores)
 }
 #> Fitting the factor model with glmmTMB (may take a while)...
-#> Done in 5.1 seconds.
+#> Done in 4.9 seconds.
 #>   Participant Prompt          F1         F2
-#> 1           1      1  0.80337441  0.0221793
-#> 2           1      2  0.04801588  0.6121434
+#> 1           1      1  0.80337441  0.0221792
+#> 2           1      2  0.04801586  0.6121435
 #> 3           1      3  0.06353698 -0.2377482
-#> 4           1      4 -0.99414377  1.4109546
-#> 5           1      5 -1.36422757  0.3557539
-#> 6           1      6 -0.53137195 -0.3702923
+#> 4           1      4 -0.99414379  1.4109547
+#> 5           1      5 -1.36422762  0.3557540
+#> 6           1      6 -0.53137200 -0.3702923
 # }
 ```

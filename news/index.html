@@ -46,7 +46,8 @@
 <div class="section level3">
 <h3 id="new-features-development-version">New features<a class="anchor" aria-label="anchor" href="#new-features-development-version"></a></h3>
 <ul><li>
-<code><a href="../reference/fa_multilevel.html">fa_multilevel()</a></code> — exploratory factor analysis for repeated-measures data, fitted as a mixed model with glmmTMB. Grouping variables given in <code>random</code> (e.g., <code>~ (1 | Participant)</code>) get item-specific random intercepts, and a single set of within-level loadings is returned, together with factor scores that can be passed to <code><a href="../reference/resample_timeseries.html">resample_timeseries()</a></code>. With <code>random = NULL</code>, it reproduces a standard maximum-likelihood EFA.</li>
+<code><a href="../reference/fa_multilevel.html">fa_multilevel()</a></code> — exploratory factor analysis for repeated-measures data, fitted as a mixed model with glmmTMB. Grouping variables given in <code>random</code> (e.g., <code>~ (1 | Participant)</code>) get item-specific random intercepts, and a single set of within-level loadings is returned, together with factor scores that can be passed to <code><a href="../reference/resample_timeseries.html">resample_timeseries()</a></code>. With <code>random = NULL</code>, it reproduces a standard maximum-likelihood EFA. Passing several values to <code>nfactors</code> (e.g., <code>1:4</code>) fits and compares the solutions (AIC, BIC, BIC weights, variance explained), returning the best one (lowest BIC) and all the others.</li>
+<li>New vignette: <em>Dimension Reduction with Multilevel Factor Analysis</em>.</li>
 </ul></div>
 </div>
     <div class="section level2">

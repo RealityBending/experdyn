@@ -12,6 +12,10 @@
   scores that can be passed to
   [`resample_timeseries()`](https://realitybendinglab.com/experdyn/reference/resample_timeseries.md).
   With `random = NULL`, it reproduces a standard maximum-likelihood EFA.
+  Passing several values to `nfactors` (e.g., `1:4`) fits and compares
+  the solutions (AIC, BIC, BIC weights, variance explained), returning
+  the best one (lowest BIC) and all the others.
+- New vignette: *Dimension Reduction with Multilevel Factor Analysis*.
 
 ## experdyn 0.1.0
 
