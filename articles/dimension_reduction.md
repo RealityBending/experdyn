@@ -123,7 +123,7 @@ mixed-model syntax:
 `    items ``=`` ``items`\
 `)`\
 `#> Fitting the factor model with glmmTMB (may take a while)...`\
-`#> Done in 7.1 seconds.`\
+`#> Done in 10.4 seconds.`\
 `efa`\
 `#> ===== Multilevel Exploratory Factor Analysis =====`\
 `#>   Items        : 8`\
@@ -325,7 +325,7 @@ numbers of factors can be compared with information criteria. Give
 `#> `\
 `#>   Explained: proportion of within-level item variance explained by the factors.`\
 `` #>   Best solution (lowest BIC) : 2 factor(s), use `$best` ``\
-`` #>   All solutions              : `$solutions$n1` ... `$solutions$n3` ``\
+`` #>   All solutions              : `$solutions$n1`, `$solutions$n2`, `$solutions$n3` ``\
 `#> ========================================================`
 
 The 2-factor solution has the lowest BIC (lower is better), which
