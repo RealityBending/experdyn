@@ -155,34 +155,66 @@
 
 # Compare solutions with different numbers of factors (a named list of
 # `experdyn_fa_multilevel` objects): performance table and best solution
-# (lowest BIC among the converged solutions).
+# (lowest BIC among the converged solutions). Solutions without a finite BIC
+# are not considered; if none has one, the solution with the fewest factors
+# is chosen instead (preferring converged solutions), with a warning.
 .fa_comparison <- function(solutions) {
     fi <- t(vapply(
         solutions,
         function(s) s$fit_indices[c("logLik", "df", "AIC", "BIC")],
         numeric(4L)
     ))
+    n_fac <- vapply(solutions, function(s) s$nfactors, integer(1L))
     converged <- vapply(solutions, function(s) s$converged, logical(1L))
-    candidates <- if (any(converged)) converged else rep(TRUE, length(solutions))
-    if (!any(converged)) {
+    has_bic <- is.finite(fi[, "BIC"])
+
+    if (any(has_bic)) {
+        if (!all(has_bic)) {
+            warning(
+                "The BIC could not be computed for the solution(s) with ",
+                paste(n_fac[!has_bic], collapse = ", "),
+                " factor(s), which are not considered for the best solution.",
+                call. = FALSE
+            )
+        }
+        candidates <- converged & has_bic
+        if (!any(candidates)) {
+            candidates <- has_bic
+            warning(
+                "None of the solutions converged; the best solution is ",
+                "chosen among all of them.",
+                call. = FALSE
+            )
+        }
+        delta <- fi[, "BIC"] - min(fi[candidates, "BIC"])
+        w <- ifelse(candidates, exp(-0.5 * delta), 0)
+        w <- w / sum(w)
+        best <- which(candidates)[which.min(fi[candidates, "BIC"])]
+    } else {
+        # No BIC at all (every fit has a non-finite likelihood): fall back to
+        # the most parsimonious solution, preferring converged ones
+        pool <- if (any(converged)) which(converged) else seq_along(solutions)
+        best <- pool[which.min(n_fac[pool])]
         warning(
-            "None of the solutions converged; the best solution is chosen ",
-            "among all of them.",
+            "No solution has a valid BIC; the best solution is the one with ",
+            "the fewest factors (",
+            n_fac[[best]],
+            ")",
+            if (any(converged)) " among the converged ones",
+            ". Check `$solutions` before relying on it.",
             call. = FALSE
         )
+        delta <- w <- rep(NA_real_, nrow(fi))
     }
 
-    delta <- fi[, "BIC"] - min(fi[candidates, "BIC"])
-    w <- ifelse(candidates, exp(-0.5 * delta), 0)
-
     performance <- data.frame(
-        Factors = vapply(solutions, function(s) s$nfactors, integer(1L)),
+        Factors = unname(n_fac),
         Parameters = as.integer(fi[, "df"]),
         logLik = fi[, "logLik"],
         AIC = fi[, "AIC"],
         BIC = fi[, "BIC"],
         Delta_BIC = delta,
-        BIC_weight = w / sum(w),
+        BIC_weight = w,
         Explained = vapply(
             solutions,
             function(s) mean(s$communality),
@@ -192,7 +224,6 @@
         row.names = NULL
     )
 
-    best <- which(candidates)[which.min(fi[candidates, "BIC"])]
     out <- list(
         performance = performance,
         best = solutions[[best]],
@@ -310,7 +341,9 @@
 #' `data`), as in standard factor analysis, rather than the number of item
 #' responses (which [glmmTMB::glmmTMB()] would count, over-penalising
 #' additional factors). The AIC is also reported, but it tends to favour too
-#' many factors in large samples.
+#' many factors in large samples. A solution that fails with an error is
+#' dropped from the comparison with a warning, and solutions that did not
+#' converge are only chosen as best if none of them converged.
 #'
 #' **Recommended use in experdyn.** Run `fa_multilevel()` on the raw data,
 #' *before* [resample_timeseries()]: interpolated data would artificially
@@ -364,7 +397,7 @@
 #'   | `uniquenesses` | Within-level uniquenesses (`u2 = 1 - h2`). |
 #'   | `variance` | Data frame decomposing each item's total variance into the share due to each grouping variable, the factors, and the residual. |
 #'   | `scores` | `data` with the item columns replaced by factor scores (conditional modes, analogous to regression scores); `NULL` if `scores = FALSE`. |
-#'   | `fit_indices` | Named vector with `logLik`, `df` (number of parameters), `AIC`, `BIC` (based on the number of observations). |
+#'   | `fit_indices` | Named vector with `logLik`, `df` (number of parameters), `AIC`, `BIC` (based on the number of observations). The log-likelihood is reported even when the Hessian is not positive definite (where `stats::logLik()` on the `glmmTMB` model returns `NA`). |
 #'   | `converged` | Whether the optimiser converged. |
 #'   | `pd_hessian` | Whether the Hessian is positive definite. `FALSE` often means that a variance is estimated at zero (e.g., an item with no differences between groups); the loadings can still be usable. |
 #'   | `model` | The underlying `glmmTMB` model. |
@@ -376,8 +409,8 @@
 #'   | Element | Description |
 #'   |---------|-------------|
 #'   | `performance` | Data frame with one row per solution (printed by default): `Factors`, `Parameters`, `logLik`, `AIC`, `BIC`, `Delta_BIC` (difference from the lowest BIC), `BIC_weight` (relative support for each solution, summing to 1), `Explained` (proportion of the within-level item variance explained by the factors) and `Converged`. |
-#'   | `best` | The solution with the lowest BIC among the converged ones (an `experdyn_fa_multilevel` object). |
-#'   | `solutions` | List of all solutions, named `n` followed by their number of factors (e.g., `$solutions$n3` for the 3-factor solution). |
+#'   | `best` | The solution with the lowest BIC among the converged ones (an `experdyn_fa_multilevel` object). If no solution has a valid BIC, the solution with the fewest factors (preferring converged ones), with a warning. |
+#'   | `solutions` | List of all successfully fitted solutions, named `n` followed by their number of factors (e.g., `$solutions$n3` for the 3-factor solution). |
 #'
 #' @seealso [resample_timeseries()] to process the factor scores further.
 #'   [model_parameters()][model_parameters.experdyn_fa_multilevel] to get the
@@ -541,20 +574,38 @@ fa_multilevel <- function(
     }
 
     # --- Several numbers of factors: fit each and compare ---
+    # A solution that fails (error) is dropped with a warning, so that one
+    # problematic number of factors does not lose the others.
     if (length(nfactors) > 1L) {
+        errors <- character(0L)
         solutions <- lapply(nfactors, function(k) {
             t0 <- Sys.time()
-            sol <- fa_multilevel(
-                data,
-                nfactors = k,
-                random = random,
-                rotate = rotate,
-                items = items,
-                scores = scores,
-                verbose = FALSE,
-                ...
+            sol <- tryCatch(
+                fa_multilevel(
+                    data,
+                    nfactors = k,
+                    random = random,
+                    rotate = rotate,
+                    items = items,
+                    scores = scores,
+                    verbose = FALSE,
+                    ...
+                ),
+                error = function(e) {
+                    errors[[as.character(k)]] <<- conditionMessage(e)
+                    NULL
+                }
             )
-            if (verbose) {
+            if (is.null(sol)) {
+                warning(
+                    "The ",
+                    k,
+                    "-factor solution failed and was dropped from the ",
+                    "comparison: ",
+                    errors[[as.character(k)]],
+                    call. = FALSE
+                )
+            } else if (verbose) {
                 message(sprintf(
                     "Fitted %d factor(s) in %.1f seconds.",
                     k,
@@ -564,6 +615,14 @@ fa_multilevel <- function(
             sol
         })
         names(solutions) <- paste0("n", nfactors)
+        solutions <- Filter(Negate(is.null), solutions)
+        if (length(solutions) == 0L) {
+            stop(
+                "All solutions failed:\n",
+                paste0("  - ", names(errors), " factor(s): ", errors, collapse = "\n"),
+                call. = FALSE
+            )
+        }
         return(.fa_comparison(solutions))
     }
 
@@ -729,14 +788,17 @@ fa_multilevel <- function(
     }
 
     # BIC with the number of observations (rows), as in standard factor
-    # analysis: stats::BIC() would count every item response
-    ll <- stats::logLik(model)
-    n_par <- attr(ll, "df")
+    # analysis: stats::BIC() would count every item response.
+    # The log-likelihood is taken from the optimiser: stats::logLik() returns
+    # NA whenever the Hessian is not positive definite, which is common here
+    # (a variance at zero) and would make solutions impossible to compare.
+    ll <- -model$fit$objective
+    n_par <- attr(stats::logLik(model), "df")
     fit_indices <- c(
-        logLik = as.numeric(ll),
+        logLik = ll,
         df = n_par,
-        AIC = -2 * as.numeric(ll) + 2 * n_par,
-        BIC = -2 * as.numeric(ll) + log(length(observed_rows)) * n_par
+        AIC = -2 * ll + 2 * n_par,
+        BIC = -2 * ll + log(length(observed_rows)) * n_par
     )
 
     out <- list(
@@ -896,14 +958,20 @@ print.experdyn_fa_multilevel_comparison <- function(x, digits = 2L, ...) {
         "by the factors.\n"
     )
 
+    label <- sprintf(
+        "Best solution (%s)",
+        if (any(is.finite(perf$BIC))) "lowest BIC" else "fewest factors"
+    )
     cat(sprintf(
-        "  Best solution (lowest BIC) : %d factor(s), use `$best`\n",
+        "  %s : %d factor(s), use `$best`\n",
+        label,
         best$nfactors
     ))
     cat(sprintf(
-        "  All solutions              : `$solutions$%s` ... `$solutions$%s`\n",
-        names(x$solutions)[1L],
-        names(x$solutions)[length(x$solutions)]
+        "  %-*s : %s\n",
+        nchar(label),
+        "All solutions",
+        paste0("`$solutions$", names(x$solutions), "`", collapse = ", ")
     ))
     cat("========================================================\n")
     invisible(x)

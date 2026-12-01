@@ -57,7 +57,7 @@ With a single value of \code{nfactors}, an object of class
    \code{uniquenesses} \tab Within-level uniquenesses (\code{u2 = 1 - h2}). \cr
    \code{variance} \tab Data frame decomposing each item's total variance into the share due to each grouping variable, the factors, and the residual. \cr
    \code{scores} \tab \code{data} with the item columns replaced by factor scores (conditional modes, analogous to regression scores); \code{NULL} if \code{scores = FALSE}. \cr
-   \code{fit_indices} \tab Named vector with \code{logLik}, \code{df} (number of parameters), \code{AIC}, \code{BIC} (based on the number of observations). \cr
+   \code{fit_indices} \tab Named vector with \code{logLik}, \code{df} (number of parameters), \code{AIC}, \code{BIC} (based on the number of observations). The log-likelihood is reported even when the Hessian is not positive definite (where \code{stats::logLik()} on the \code{glmmTMB} model returns \code{NA}). \cr
    \code{converged} \tab Whether the optimiser converged. \cr
    \code{pd_hessian} \tab Whether the Hessian is positive definite. \code{FALSE} often means that a variance is estimated at zero (e.g., an item with no differences between groups); the loadings can still be usable. \cr
    \code{model} \tab The underlying \code{glmmTMB} model. \cr
@@ -69,8 +69,8 @@ With several values of \code{nfactors}, an object of class
 \code{experdyn_fa_multilevel_comparison} — a named list with:\tabular{ll}{
    Element \tab Description \cr
    \code{performance} \tab Data frame with one row per solution (printed by default): \code{Factors}, \code{Parameters}, \code{logLik}, \code{AIC}, \code{BIC}, \code{Delta_BIC} (difference from the lowest BIC), \code{BIC_weight} (relative support for each solution, summing to 1), \code{Explained} (proportion of the within-level item variance explained by the factors) and \code{Converged}. \cr
-   \code{best} \tab The solution with the lowest BIC among the converged ones (an \code{experdyn_fa_multilevel} object). \cr
-   \code{solutions} \tab List of all solutions, named \code{n} followed by their number of factors (e.g., \verb{$solutions$n3} for the 3-factor solution). \cr
+   \code{best} \tab The solution with the lowest BIC among the converged ones (an \code{experdyn_fa_multilevel} object). If no solution has a valid BIC, the solution with the fewest factors (preferring converged ones), with a warning. \cr
+   \code{solutions} \tab List of all successfully fitted solutions, named \code{n} followed by their number of factors (e.g., \verb{$solutions$n3} for the 3-factor solution). \cr
 }
 }
 \description{
@@ -117,7 +117,9 @@ with the lowest BIC. The BIC uses the number of observations (rows of
 \code{data}), as in standard factor analysis, rather than the number of item
 responses (which \code{\link[glmmTMB:glmmTMB]{glmmTMB::glmmTMB()}} would count, over-penalising
 additional factors). The AIC is also reported, but it tends to favour too
-many factors in large samples.
+many factors in large samples. A solution that fails with an error is
+dropped from the comparison with a warning, and solutions that did not
+converge are only chosen as best if none of them converged.
 
 \strong{Recommended use in experdyn.} Run \code{fa_multilevel()} on the raw data,
 \emph{before} \code{\link[=resample_timeseries]{resample_timeseries()}}: interpolated data would artificially

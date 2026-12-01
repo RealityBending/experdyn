@@ -489,6 +489,108 @@ test_that("the best solution is chosen among converged solutions", {
     expect_equal(res$best$nfactors, cmp$performance$Factors[lowest])
 })
 
+test_that("solutions without a valid BIC are not chosen, with a fallback", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 15, n_t = 20)
+    cmp <- fa_multilevel(
+        d,
+        nfactors = 1:2,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        scores = FALSE,
+        verbose = FALSE
+    )
+    sols <- cmp$solutions
+    lowest <- which.min(cmp$performance$BIC)
+
+    sols[[lowest]]$fit_indices[["BIC"]] <- NA
+    expect_warning(res <- .fa_comparison(sols), "BIC could not be computed")
+    expect_equal(res$best$nfactors, cmp$performance$Factors[-lowest])
+    expect_equal(res$performance$BIC_weight[lowest], 0)
+
+    # No valid BIC at all: fall back to the fewest factors
+    sols[[setdiff(1:2, lowest)]]$fit_indices[["BIC"]] <- NA
+    expect_warning(
+        res <- .fa_comparison(sols),
+        "No solution has a valid BIC.*fewest factors \\(1\\) among the converged"
+    )
+    expect_identical(res$best, sols$n1)
+    expect_true(all(is.na(res$performance$BIC_weight)))
+    out <- capture.output(print(res))
+    expect_true(any(grepl("Best solution \\(fewest factors\\) : 1 factor", out)))
+    expect_true(any(grepl("<- best", out)))
+
+    # ... preferring converged solutions
+    sols$n1$converged <- FALSE
+    expect_warning(res <- .fa_comparison(sols), "fewest factors \\(2\\)")
+    expect_identical(res$best, sols$n2)
+    sols$n2$converged <- FALSE
+    expect_warning(res <- .fa_comparison(sols), "fewest factors \\(1\\)\\.")
+    expect_identical(res$best, sols$n1)
+})
+
+test_that("non-positive-definite Hessians still give comparable solutions", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    # No differences between participants: the participant-level variances
+    # are estimated at zero, so the Hessian is not positive definite and
+    # glmmTMB's logLik() returns NA
+    d <- sim_fa_data(n_id = 15, n_t = 20, id_sd = 0)
+    cmp <- suppressWarnings(fa_multilevel(
+        d,
+        nfactors = 1:2,
+        random = ~ (1 | Participant),
+        items = fa_items,
+        scores = FALSE,
+        verbose = FALSE
+    ))
+    expect_s3_class(cmp, "experdyn_fa_multilevel_comparison")
+    expect_true(all(is.finite(cmp$performance$BIC)))
+    expect_equal(cmp$best$nfactors, 2L)
+    for (s in cmp$solutions) {
+        expect_equal(s$fit_indices[["logLik"]], -s$model$fit$objective)
+    }
+})
+
+test_that("a failing solution is dropped with a warning", {
+    skip_if_not_installed("glmmTMB")
+    skip_if_not_installed("GPArotation")
+    d <- sim_fa_data(n_id = 15, n_t = 20)
+    rotate_orig <- .fa_rotate
+    local_mocked_bindings(.fa_rotate = function(L, rotate) {
+        if (ncol(L) >= 2L) stop("rotation exploded")
+        rotate_orig(L, rotate)
+    })
+
+    expect_warning(
+        cmp <- fa_multilevel(
+            d,
+            nfactors = 1:2,
+            random = ~ (1 | Participant),
+            items = fa_items,
+            scores = FALSE,
+            verbose = FALSE
+        ),
+        "2-factor solution failed.*rotation exploded"
+    )
+    expect_named(cmp$solutions, "n1")
+    expect_equal(cmp$performance$Factors, 1L)
+    expect_equal(cmp$best$nfactors, 1L)
+
+    # All solutions failing is an error, listing each failure
+    expect_error(
+        suppressWarnings(fa_multilevel(
+            d,
+            nfactors = 2:3,
+            items = fa_items,
+            scores = FALSE,
+            verbose = FALSE
+        )),
+        "All solutions failed.*2 factor.*3 factor"
+    )
+})
+
 test_that("BIC is based on the number of observations", {
     skip_if_not_installed("glmmTMB")
     skip_if_not_installed("GPArotation")
